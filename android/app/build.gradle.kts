@@ -6,12 +6,11 @@ plugins {
 
 android {
     namespace = "bf.mecanobf"
-    // compileSdk et targetSdk fixés explicitement : les dépendances
-    // (objectbox, androidx.tracing, exifinterface) exigent de compiler
-    // contre les API 33/34 au minimum. Sans ces valeurs, la valeur
-    // par défaut de Flutter ne suffit pas et la construction échoue
-    // sur « checkDebugAarMetadata ».
-    compileSdk = 35
+    // compileSdk et targetSdk fixés explicitement à 36 : les dépendances
+    // (geolocator_android, image_picker_android, objectbox, etc.)
+    // exigent de compiler contre les API 36 au minimum (checkDebugAarMetadata
+    // du run n°6 : « compiled against android-35 » refusé).
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -25,7 +24,7 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
+        targetSdk = 36
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
