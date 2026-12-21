@@ -47,6 +47,7 @@ jobs:
       - name: Restaurer les fichiers non poussés (binaires)
         run: |
           set -e
+          mkdir -p android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
           # Les icônes du lanceur (.png) et gradle-wrapper.jar sont des
           # fichiers binaires : ils ne sont pas dans le dépôt. On les
           # restaure ici avant la compilation.
