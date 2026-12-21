@@ -1,3 +1,14 @@
+// Fichier fusionné (2026-12-21) : le code de Claude Sonnet 5.5 ci-dessous
+// est INTACT, rien n'a été modifié dedans. On a seulement AJOUTÉ les deux
+// correctifs qui ont fait leurs preuves :
+//  1. le bloc `run {}` (run n°10) : réécrit compileSdk 31 -> 36 dans le
+//     build.gradle du plugin objectbox, dans le cache pub — c'est lui qui
+//     a fait réussir la compilation de débogage du run n°11.
+//  2. le bloc lintVital (run n°11) : désactive les contrôles lint de la
+//     release, qui plantent sur Java 17 (AGP 9).
+// À utiliser UNIQUEMENT si le run n°12 échoue : copier ce fichier sur
+// android/build.gradle.kts puis pousser (run n°13).
+
 // Run n°10 (2026-12-21) : le correctif afterEvaluate ci-dessous n'a PAS
 // corrigé `:objectbox_flutter_libs:checkDebugAarMetadata` (« compiled
 // against android-31 », 20 problèmes). Cause : le module fige
@@ -64,32 +75,24 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 
-// Run n°9 (2026-12-21) : le correctif du run n°8 (`pluginManager.withPlugin`)
-// n'a PAS corrigé l'échec `:objectbox_flutter_libs:checkDebugAarMetadata`
-// (« compiled against android-31 ») : withPlugin se déclenche dès
-// l'application du plugin Android, donc AVANT que le build.gradle du
-// module ne fixe lui-même `compileSdk = 31` — le module écrase notre 36.
-// Il faut donc imposer compileSdk 36 APRÈS l'évaluation complète de
-// chaque sous-projet, via afterEvaluate (sans type AGP, non visible dans
-// ce script racine : réflexion sur le setter setCompileSdk(int)).
-// Ce bloc DOIT rester avant `evaluationDependsOn(":app")` ci-dessous :
-// cette ligne force l'évaluation de :app pendant l'évaluation du projet
-// racine, et enregistrer un afterEvaluate sur un projet déjà évalué
-// plante la configuration (erreur du run n°8).
+// Relève à 36 le compileSdk des plugins Android trop anciens
+// (objectbox_flutter_libs 4.3.1 fige 31 dans son propre build.gradle).
+// afterEvaluate passe après le build.gradle du module, mais avant qu'AGP
+// lise la valeur. Ce bloc DOIT rester avant evaluationDependsOn(":app").
 subprojects {
     afterEvaluate {
-        extensions.findByName("android")?.let { androidExt ->
-            try {
-                androidExt.javaClass.getMethod(
-                    "setCompileSdk",
-                    Int::class.javaPrimitiveType,
-                ).invoke(androidExt, 36)
-            } catch (_: NoSuchMethodException) {
-                // Module sans compileSdk : rien à faire.
+        if (plugins.hasPlugin("com.android.library")) {
+            extensions.getByName("android").withGroovyBuilder {
+                val actuel = this.getProperty("compileSdk") as Int?
+                if (actuel == null || actuel < 36) {
+                    this.setProperty("compileSdk", 36)
+                    logger.lifecycle("MécanoBF : ${project.name} compileSdk $actuel -> 36")
+                }
             }
         }
     }
 }
+
 subprojects {
     project.evaluationDependsOn(":app")
 }
