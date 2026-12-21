@@ -1,0 +1,1039 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_tile_caching/flutter_map_tile_caching.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../configuration/constantes.dart';
+import '../../configuration/theme_mecanobf.dart';
+import '../../donnees/modeles/mecanicien.dart';
+import '../../donnees/services/service_cache_mecaniciens.dart';
+import '../../donnees/services/service_cartes_hors_ligne.dart';
+import '../../donnees/services/service_geolocalisation.dart';
+import '../../donnees/services/service_mecaniciens.dart';
+import '../../localisation/service_langue.dart';
+import '../../localisation/traductions.dart';
+import '../cartes/ecran_cartes_hors_ligne.dart';
+import 'ecran_fiche_mecanicien.dart';
+
+class EcranCarteMecaniciens extends StatefulWidget {
+  const EcranCarteMecaniciens({
+    super.key,
+  });
+
+  @override
+  State<EcranCarteMecaniciens> createState() =>
+      _EcranCarteMecaniciensState();
+}
+
+class _EcranCarteMecaniciensState
+    extends State<EcranCarteMecaniciens> {
+  final MapController _mapController = MapController();
+
+  final ServiceGeolocalisation _serviceGeolocalisation =
+      ServiceGeolocalisation();
+
+  final ServiceMecaniciens _serviceMecaniciens =
+      ServiceMecaniciens();
+
+  final ServiceCacheMecaniciens _serviceCacheMecaniciens =
+      ServiceCacheMecaniciens();
+
+  final ServiceCartesHorsLigne _serviceCartesHorsLigne =
+      ServiceCartesHorsLigne();
+
+  final TextEditingController _rechercheController =
+      TextEditingController();
+
+  /// Fournisseur de tuiles qui lit les cartes téléchargées.
+  ///
+  /// Null s'il n'y a aucune ville téléchargée (la carte utilise
+  /// alors les tuiles en ligne) ou sur le web. Il est construit une
+  /// seule fois, pas à chaque affichage, comme le recommande le
+  /// paquet de cache.
+  FMTCTileProvider? _fournisseurTuiles;
+
+  PositionUtilisateur? _positionUtilisateur;
+  List<Mecanicien> _mecaniciens = <Mecanicien>[];
+
+  String? _specialiteSelectionnee;
+  bool _filtreOuvertMaintenant = false;
+  bool _chargement = true;
+  bool _chargementRecherche = false;
+  String? _erreur;
+
+  /// Vrai quand il n'y a pas internet et qu'aucune carte
+  /// téléchargée ne couvre la position actuelle : on propose
+  /// alors de télécharger la carte de la ville.
+  bool _sansInternetEtSansCarte = false;
+
+  /// Vrai quand la liste affichée vient des mécaniciens gardés
+  /// dans le téléphone (pas internet au moment du chargement).
+  bool _donneesHorsLigne = false;
+
+  /// Date de la dernière mise à jour des mécaniciens gardés.
+  DateTime? _dateCache;
+
+  /// Raccourci pour traduire une chaîne dans la langue courante.
+  String _t(String cle) {
+    return Traductions.texte(
+      ServiceLangue.instance.langue,
+      cle,
+    );
+  }
+
+  /// Comme [_t], avec des paramètres entre accolades.
+  String _tp(String cle, Map<String, String> valeurs) {
+    return Traductions.texteAvec(
+      ServiceLangue.instance.langue,
+      cle,
+      valeurs,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerFournisseurTuiles();
+    _chargerPositionEtMecaniciens();
+  }
+
+  @override
+  void dispose() {
+    _fournisseurTuiles?.dispose();
+    _rechercheController.dispose();
+    super.dispose();
+  }
+
+  /// Construit le fournisseur de tuiles à partir des villes
+  /// téléchargées (null s'il n'y en a aucune).
+  Future<void> _chargerFournisseurTuiles() async {
+    final FMTCTileProvider? ancien = _fournisseurTuiles;
+    final FMTCTileProvider? nouveau =
+        await _serviceCartesHorsLigne.fournisseurTuiles();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _fournisseurTuiles = nouveau;
+    });
+
+    await ancien?.dispose();
+  }
+
+  /// Vérifie si la carte de la position actuelle est disponible
+  /// hors-ligne. Si non et qu'il n'y a pas internet, on affiche
+  /// un bandeau qui propose de télécharger la carte.
+  Future<void> _verifierCarteHorsLigne() async {
+    final PositionUtilisateur? position = _positionUtilisateur;
+
+    if (position == null || kIsWeb) {
+      return;
+    }
+
+    final bool enLigne =
+        await _serviceCartesHorsLigne.aInternet();
+
+    if (enLigne) {
+      if (mounted) {
+        setState(() {
+          _sansInternetEtSansCarte = false;
+        });
+      }
+
+      return;
+    }
+
+    final String? villeCouverte =
+        await _serviceCartesHorsLigne.villeTelechargeeProche(
+      latitude: position.latitude,
+      longitude: position.longitude,
+    );
+
+    if (mounted) {
+      setState(() {
+        _sansInternetEtSansCarte = villeCouverte == null;
+      });
+    }
+  }
+
+  /// Ouvre l'écran des cartes hors-ligne, puis recharge le
+  /// fournisseur de tuiles et le bandeau au retour.
+  Future<void> _ouvrirCartesHorsLigne() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return const EcranCartesHorsLigne();
+        },
+      ),
+    );
+
+    await _chargerFournisseurTuiles();
+    await _verifierCarteHorsLigne();
+  }
+
+  Future<void> _chargerPositionEtMecaniciens() async {
+    setState(() {
+      _chargement = true;
+      _erreur = null;
+    });
+
+    try {
+      final PositionUtilisateur position =
+          await _serviceGeolocalisation
+              .obtenirPositionActuelle();
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _positionUtilisateur = position;
+      });
+
+      await _chargerMecaniciens();
+    } on GeolocalisationException catch (erreur) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _erreur = _messageGeolocalisation(erreur);
+        _positionUtilisateur = const PositionUtilisateur(
+          latitude: ConstantesApplication.latitudeOuagadougou,
+          longitude: ConstantesApplication.longitudeOuagadougou,
+          precisionMetres: 0,
+        );
+      });
+
+      await _chargerMecaniciens();
+    } catch (erreur) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _erreur = _tp(
+          'erreur_position',
+          <String, String>{'erreur': '$erreur'},
+        );
+        _positionUtilisateur = const PositionUtilisateur(
+          latitude: ConstantesApplication.latitudeOuagadougou,
+          longitude: ConstantesApplication.longitudeOuagadougou,
+          precisionMetres: 0,
+        );
+      });
+
+      await _chargerMecaniciens();
+    } finally {
+      await _verifierCarteHorsLigne();
+
+      if (mounted) {
+        setState(() {
+          _chargement = false;
+        });
+      }
+    }
+  }
+
+  /// Traduit un message d'erreur de géolocalisation.
+  ///
+  /// Le service de géolocalisation renvoie ses messages en français.
+  /// Ils sont reconnus ici pour être affichés dans la langue de
+  /// l'utilisateur. Tout autre message est affiché tel quel.
+  String _messageGeolocalisation(GeolocalisationException erreur) {
+    if (erreur.message.contains('désactivée')) {
+      return _t('erreur_gps_desactive');
+    }
+
+    if (erreur.message.contains('bloquée')) {
+      return _t('erreur_gps_bloquee');
+    }
+
+    if (erreur.message.contains('refusée')) {
+      return _t('erreur_gps_refusee');
+    }
+
+    return erreur.message;
+  }
+
+  /// Formate une date au format jour/mois/année, sans dépendance
+  /// supplémentaire (pas de paquet intl dans l'application).
+  String _formaterDate(DateTime date) {
+    final String jour = date.day.toString().padLeft(2, '0');
+    final String mois = date.month.toString().padLeft(2, '0');
+
+    return '$jour/$mois/${date.year}';
+  }
+
+  Future<void> _chargerMecaniciens() async {
+    final PositionUtilisateur? position =
+        _positionUtilisateur;
+
+    if (position == null) {
+      return;
+    }
+
+    setState(() {
+      _chargementRecherche = true;
+    });
+
+    try {
+      final List<Mecanicien> mecaniciens =
+          await _serviceMecaniciens
+              .obtenirMecaniciensProches(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        rayonKm: 50,
+        filtres: FiltresMecaniciens(
+          recherche: _rechercheController.text,
+          specialite: _specialiteSelectionnee,
+          ouvertMaintenant: _filtreOuvertMaintenant,
+        ),
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      // Le chargement a réussi : les données sont fraîches.
+      // On les garde dans le téléphone, mais seulement si aucune
+      // recherche ni aucun filtre n'est actif, pour ne pas garder
+      // une liste incomplète.
+      if (_rechercheController.text.trim().isEmpty &&
+          _specialiteSelectionnee == null &&
+          !_filtreOuvertMaintenant) {
+        await _serviceCacheMecaniciens.sauvegarder(mecaniciens);
+      }
+
+      setState(() {
+        _mecaniciens = mecaniciens;
+        _erreur = null;
+        _donneesHorsLigne = false;
+        _dateCache = null;
+      });
+    } catch (erreur) {
+      if (!mounted) {
+        return;
+      }
+
+      // Pas internet ou erreur serveur : on affiche les
+      // mécaniciens gardés dans le téléphone, s'il y en a.
+      final DonneesMecaniciensEnCache? cache =
+          await _serviceCacheMecaniciens.charger();
+
+      if (cache != null && mounted) {
+        final List<Mecanicien> mecaniciensGardes =
+            _serviceMecaniciens.appliquerFiltres(
+          cache.mecaniciens,
+          FiltresMecaniciens(
+            recherche: _rechercheController.text,
+            specialite: _specialiteSelectionnee,
+            ouvertMaintenant: _filtreOuvertMaintenant,
+          ),
+        );
+
+        setState(() {
+          _mecaniciens = mecaniciensGardes;
+          _erreur = null;
+          _donneesHorsLigne = true;
+          _dateCache = cache.dateSauvegarde;
+        });
+
+        return;
+      }
+
+      setState(() {
+        _erreur = _tp(
+          'erreur_chargement_mecaniciens',
+          <String, String>{'erreur': '$erreur'},
+        );
+        _mecaniciens = <Mecanicien>[];
+        _donneesHorsLigne = false;
+        _dateCache = null;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _chargementRecherche = false;
+        });
+      }
+    }
+  }
+
+  void _centrerSurUtilisateur() {
+    final PositionUtilisateur? position =
+        _positionUtilisateur;
+
+    if (position == null) {
+      return;
+    }
+
+    _mapController.move(
+      LatLng(
+        position.latitude,
+        position.longitude,
+      ),
+      14,
+    );
+  }
+
+  void _ouvrirFiche(Mecanicien mecanicien) {
+    final PositionUtilisateur? position =
+        _positionUtilisateur;
+
+    if (position == null) {
+      return;
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return EcranFicheMecanicien(
+            mecanicien: mecanicien,
+            latitudeUtilisateur: position.latitude,
+            longitudeUtilisateur: position.longitude,
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _jeSuisEnPanne() async {
+    if (_mecaniciens.isEmpty) {
+      await _chargerMecaniciens();
+    }
+
+    final Mecanicien? mecanicien =
+        _serviceMecaniciens.trouverLePlusAdapte(
+      _mecaniciens,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (mecanicien == null) {
+      _afficherMessage(
+        _t('aucun_mecanicien_panne'),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              28,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  _t('mecanicien_recommande'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  mecanicien.nomAffiche,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  mecanicien.telephone,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                if (mecanicien.distanceKm != null)
+                  Text(
+                    _tp(
+                      'distance_km_de_vous',
+                      <String, String>{
+                        'distance': mecanicien.distanceKm!
+                            .toStringAsFixed(1),
+                      },
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    _ouvrirFiche(mecanicien);
+                  },
+                  icon: const Icon(Icons.phone),
+                  label: Text(_t('voir_fiche_appeler')),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _afficherMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  List<Marker> _construireMarqueurs() {
+    final List<Marker> marqueurs = <Marker>[];
+
+    final PositionUtilisateur? position =
+        _positionUtilisateur;
+
+    if (position != null) {
+      marqueurs.add(
+        Marker(
+          point: LatLng(
+            position.latitude,
+            position.longitude,
+          ),
+          width: 48,
+          height: 48,
+          child: const Icon(
+            Icons.my_location,
+            color: CouleursMecanobf.vertForet,
+            size: 34,
+          ),
+        ),
+      );
+    }
+
+    for (final Mecanicien mecanicien in _mecaniciens) {
+      marqueurs.add(
+        Marker(
+          point: LatLng(
+            mecanicien.latitude,
+            mecanicien.longitude,
+          ),
+          width: 50,
+          height: 50,
+          child: GestureDetector(
+            onTap: () {
+              _ouvrirFiche(mecanicien);
+            },
+            child: Tooltip(
+              message: mecanicien.nomAffiche,
+              child: Icon(
+                Icons.location_on,
+                size: 44,
+                color: mecanicien.estDisponible
+                    ? CouleursMecanobf.vertForet
+                    : CouleursMecanobf.texteSecondaire,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return marqueurs;
+  }
+
+  Widget _construireBarreRecherche() {
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: <Widget>[
+            // Le champ n'a pas de bordure propre : la carte est
+            // son contenant. Pas de boîte dans une boîte.
+            TextField(
+              controller: _rechercheController,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: _t('recherche_indice'),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: CouleursMecanobf.vertForet,
+                ),
+                suffixIcon: IconButton(
+                  tooltip: _t('effacer'),
+                  onPressed: () {
+                    _rechercheController.clear();
+                    _chargerMecaniciens();
+                  },
+                  icon: const Icon(Icons.clear),
+                ),
+              ),
+              onSubmitted: (_) {
+                _chargerMecaniciens();
+              },
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 42,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: <Widget>[
+                  FilterChip(
+                    label: Text(_t('tous')),
+                    selected: _specialiteSelectionnee == null,
+                    onSelected: (_) {
+                      setState(() {
+                        _specialiteSelectionnee = null;
+                      });
+                      _chargerMecaniciens();
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: Text(_t('specialite_moto')),
+                    selected: _specialiteSelectionnee == 'moto',
+                    onSelected: (_) {
+                      _selectionnerSpecialite('moto');
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: Text(_t('specialite_voiture')),
+                    selected:
+                        _specialiteSelectionnee == 'voiture',
+                    onSelected: (_) {
+                      _selectionnerSpecialite('voiture');
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: Text(_t('specialite_camion')),
+                    selected:
+                        _specialiteSelectionnee == 'camion',
+                    onSelected: (_) {
+                      _selectionnerSpecialite('camion');
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: Text(_t('ouvert_maintenant')),
+                    selected: _filtreOuvertMaintenant,
+                    onSelected: (bool selectionne) {
+                      setState(() {
+                        _filtreOuvertMaintenant =
+                            selectionne;
+                      });
+                      _chargerMecaniciens();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _selectionnerSpecialite(String specialite) {
+    setState(() {
+      _specialiteSelectionnee =
+          _specialiteSelectionnee == specialite
+              ? null
+              : specialite;
+    });
+
+    _chargerMecaniciens();
+  }
+
+  Widget _construireCarte() {
+    final PositionUtilisateur position =
+        _positionUtilisateur ??
+            const PositionUtilisateur(
+              latitude:
+                  ConstantesApplication.latitudeOuagadougou,
+              longitude:
+                  ConstantesApplication.longitudeOuagadougou,
+              precisionMetres: 0,
+            );
+
+    return FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: LatLng(
+          position.latitude,
+          position.longitude,
+        ),
+        initialZoom: 13,
+        minZoom: 5,
+        maxZoom: 18,
+      ),
+      children: <Widget>[
+        TileLayer(
+          urlTemplate:
+              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'bf.mecanobf.app',
+          // Avec le fournisseur de tuiles, la carte s'affiche
+          // hors-ligne quand la ville est téléchargée. Sans lui
+          // (aucune ville téléchargée, ou sur le web), les tuiles
+          // sont chargées en ligne comme avant.
+          tileProvider: _fournisseurTuiles,
+        ),
+        MarkerLayer(
+          markers: _construireMarqueurs(),
+        ),
+        RichAttributionWidget(
+          attributions: <SourceAttribution>[
+            TextSourceAttribution(
+              'OpenStreetMap contributors',
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _construireListe() {
+    if (_chargementRecherche) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (_mecaniciens.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Text(
+            _t('aucun_mecanicien_recherche'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      itemCount: _mecaniciens.length,
+      separatorBuilder: (_, __) {
+        return const SizedBox(height: 8);
+      },
+      itemBuilder: (BuildContext context, int index) {
+        final Mecanicien mecanicien =
+            _mecaniciens[index];
+
+        return _CarteMecanicien(
+          mecanicien: mecanicien,
+          onTap: () {
+            _ouvrirFiche(mecanicien);
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double hauteurCarte =
+        MediaQuery.of(context).size.height * 0.38;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_t('mecaniciens_proches')),
+        actions: <Widget>[
+          IconButton(
+            tooltip: _t('cartes_hors_ligne'),
+            onPressed: _ouvrirCartesHorsLigne,
+            icon: const Icon(Icons.map_outlined),
+          ),
+          IconButton(
+            tooltip: _t('actualiser'),
+            onPressed: _chargement
+                ? null
+                : _chargerPositionEtMecaniciens,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: _chargement
+            ? const Center(
+                child: CircularProgressIndicator(),
+              )
+            : Column(
+                children: <Widget>[
+                  if (_erreur != null)
+                    MaterialBanner(
+                      backgroundColor: Colors.white,
+                      elevation: 0,
+                      content: Text(_erreur!),
+                      leading: const Icon(
+                        Icons.info_outline,
+                        color: CouleursMecanobf.rougeBrique,
+                      ),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _erreur = null;
+                            });
+                          },
+                          child: Text(_t('fermer')),
+                        ),
+                      ],
+                    ),
+                  if (_sansInternetEtSansCarte)
+                    MaterialBanner(
+                      backgroundColor: Colors.white,
+                      elevation: 0,
+                      content: Text(
+                        _t('carte_ville_non_telechargee'),
+                      ),
+                      leading: const Icon(
+                        Icons.wifi_off_outlined,
+                        color: CouleursMecanobf.vertForet,
+                      ),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: _ouvrirCartesHorsLigne,
+                          child: Text(
+                            _t('telecharger_carte_ville'),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _sansInternetEtSansCarte = false;
+                            });
+                          },
+                          child: Text(_t('fermer')),
+                        ),
+                      ],
+                    ),
+                  if (_donneesHorsLigne && _dateCache != null)
+                    MaterialBanner(
+                      backgroundColor: Colors.white,
+                      elevation: 0,
+                      content: Text(
+                        _tp(
+                          'mecaniciens_hors_ligne_date',
+                          <String, String>{
+                            'date': _formaterDate(_dateCache!),
+                          },
+                        ),
+                      ),
+                      leading: const Icon(
+                        Icons.wifi_off_outlined,
+                        color: CouleursMecanobf.vertForet,
+                      ),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: _chargerPositionEtMecaniciens,
+                          child: Text(_t('actualiser')),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _donneesHorsLigne = false;
+                            });
+                          },
+                          child: Text(_t('fermer')),
+                        ),
+                      ],
+                    ),
+                  _construireBarreRecherche(),
+                  SizedBox(
+                    height: hauteurCarte,
+                    child: Stack(
+                      children: <Widget>[
+                        _construireCarte(),
+                        Positioned(
+                          right: 14,
+                          bottom: 14,
+                          child: FloatingActionButton.small(
+                            heroTag: 'centrer_position',
+                            onPressed: _centrerSurUtilisateur,
+                            child: const Icon(
+                              Icons.my_location,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 14,
+                          bottom: 14,
+                          child: FloatingActionButton.extended(
+                            heroTag: 'panne',
+                            onPressed: _jeSuisEnPanne,
+                            icon: const Icon(
+                              Icons.warning_amber,
+                            ),
+                            label: Text(
+                              _t('je_suis_en_panne'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: _construireListe(),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _CarteMecanicien extends StatelessWidget {
+  const _CarteMecanicien({
+    required this.mecanicien,
+    required this.onTap,
+  });
+
+  final Mecanicien mecanicien;
+  final VoidCallback onTap;
+
+  String _t(String cle) {
+    return Traductions.texte(
+      ServiceLangue.instance.langue,
+      cle,
+    );
+  }
+
+  String _specialitesTexte() {
+    return mecanicien.specialites.map(
+      (String specialite) {
+        return Traductions.texte(
+          ServiceLangue.instance.langue,
+          'specialite_$specialite',
+        );
+      },
+    ).join(', ');
+  }
+
+  /// Petit point de statut : vert lime quand c'est ouvert ou
+  /// disponible, rouge brique quand c'est fermé.
+  Widget _pointStatut(bool actif) {
+    return Container(
+      width: 8,
+      height: 8,
+      decoration: BoxDecoration(
+        color: actif
+            ? CouleursMecanobf.vertLime
+            : CouleursMecanobf.rougeBrique,
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool ouvert = mecanicien.estOuvertMaintenant();
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: <Widget>[
+              // Le disque vert lime est la signature de
+              // l'application : il dit « disponible » d'un
+              // coup d'œil, comme une lampe allumée.
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: mecanicien.estDisponible
+                    ? CouleursMecanobf.vertLime
+                    : CouleursMecanobf.bordureLegere,
+                child: Icon(
+                  Icons.build,
+                  color: mecanicien.estDisponible
+                      ? CouleursMecanobf.vertForet
+                      : CouleursMecanobf.texteSecondaire,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      mecanicien.nomAffiche,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _specialitesTexte(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: <Widget>[
+                        _pointStatut(ouvert),
+                        const SizedBox(width: 6),
+                        Text(
+                          ouvert ? _t('ouvert') : _t('ferme'),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: ouvert
+                                ? CouleursMecanobf.vertForet
+                                : CouleursMecanobf.rougeBrique,
+                          ),
+                        ),
+                        if (mecanicien.estDisponible) ...<Widget>[
+                          const SizedBox(width: 10),
+                          _pointStatut(true),
+                          const SizedBox(width: 6),
+                          Text(
+                            _t('disponible'),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: CouleursMecanobf.vertForet,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (mecanicien.distanceKm != null)
+                    Text(
+                      '${mecanicien.distanceKm!.toStringAsFixed(1)} km',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: CouleursMecanobf.vertForet,
+                      ),
+                    ),
+                  const Icon(
+                    Icons.chevron_right,
+                    color: CouleursMecanobf.texteSecondaire,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

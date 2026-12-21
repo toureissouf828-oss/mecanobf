@@ -1,0 +1,14 @@
+# Fichiers générés par Flutter / Android (ne pas pousser).
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+android/local.properties
+android/.gradle/
+android/app/build/
+*.iml
+# Icônes et wrapper Gradle : binaires restaurés par le workflow.
+android/app/src/main/res/mipmap-*/ic_launcher.png
+android/gradle/wrapper/gradle-wrapper.jar
+# (Le dossier build-output/ n'est PAS ignoré : le workflow y dépose
+# les APK construites et les pousse dans le dépôt.)
