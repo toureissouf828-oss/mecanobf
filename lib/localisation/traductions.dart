@@ -193,6 +193,23 @@ class Traductions {
     'disponible_aide_oui':
         'Les clients peuvent voir que vous êtes disponible.',
     'disponible_aide_non': 'Vous apparaissez comme indisponible.',
+    'disponibilite': 'Disponibilité',
+    'mode_disponibilite': 'Mode de disponibilité',
+    'mode_disponibilite_auto': 'Automatique (horaires)',
+    'mode_disponibilite_manuel': 'Manuel (je choisis)',
+    'mode_auto_aide':
+        'Vous êtes disponible automatiquement pendant vos '
+        'horaires d’ouverture.',
+    'mode_manuel_aide':
+        'Vous décidez vous-même : allumez quand vous arrivez '
+        'au travail, éteignez quand vous partez.',
+    'pas_disponible': 'Pas disponible',
+    'ouvre_a_heure': 'Ouvre à {heure}',
+    'ferme_a_heure': 'Ferme à {heure}',
+    'disponibilite_auto_horaires':
+        'Automatique : {ouverture} – {fermeture}',
+    'disponibilite_manuel_texte': 'Manuel',
+    'modifier_disponibilite': 'Modifier la disponibilité',
     'securite_compte': 'Sécurité du compte',
     'inscription_consentement':
         'En créant un compte, vous acceptez que vos données '
@@ -593,6 +610,22 @@ class Traductions {
     'disponible_aide_oui':
         'Kliyɛnw bɛ se ka a ye ko i bɛ sɔrɔ.',
     'disponible_aide_non': 'I bɛ ye ko i tɛ sɔrɔ.',
+    'disponibilite': 'Sɔrɔli',
+    'mode_disponibilite': 'Sɔrɔli cogoya',
+    'mode_disponibilite_auto': 'Yɛrɛma (waatiw)',
+    'mode_disponibilite_manuel': 'Ne bolo (ne bɛ a sugandi)',
+    'mode_auto_aide':
+        'I bɛ sɔrɔ yɛrɛma i ka dawuli waatiw kɔnɔ.',
+    'mode_manuel_aide':
+        'I yɛrɛ bɛ a latigɛ : i bɛ a don i nana waati, '
+        'i bɛ a bɔ i taara waati.',
+    'pas_disponible': 'A tɛ sɔrɔ',
+    'ouvre_a_heure': 'A dayɛlɛn {heure} la',
+    'ferme_a_heure': 'A datugu {heure} la',
+    'disponibilite_auto_horaires':
+        'Yɛrɛma : {ouverture} – {fermeture}',
+    'disponibilite_manuel_texte': 'Ne bolo',
+    'modifier_disponibilite': 'Sɔrɔli yɛlɛma',
     'securite_compte': 'Konto lakana',
     'inscription_consentement':
         'Ni i ye konto da, i sɔnna ko i ka kunnafoniw bɛna mara '
@@ -975,6 +1008,22 @@ class Traductions {
     'disponible': 'A beẽ',
     'disponible_aide_oui': 'Kliyɛb na yã tɩ fo beẽ.',
     'disponible_aide_non': 'Fo ye tɩ fo pa beẽ ye.',
+    'disponibilite': 'Beẽ',
+    'mode_disponibilite': 'Beẽ soré',
+    'mode_disponibilite_auto': 'Menga (waakat)',
+    'mode_disponibilite_manuel': 'Mam nuga (mam sugda)',
+    'mode_auto_aide':
+        'Fo beẽ menga fo yaood waakat pʋgẽ.',
+    'mode_manuel_aide':
+        'Fo menga n yã waakat ning fo beẽ : fo beẽ fo wa '
+        'waati, fo pa beẽ fo kẽn waati.',
+    'pas_disponible': 'A pa beẽ',
+    'ouvre_a_heure': 'A yaood {heure} la',
+    'ferme_a_heure': 'A paga {heure} la',
+    'disponibilite_auto_horaires':
+        'Menga : {ouverture} – {fermeture}',
+    'disponibilite_manuel_texte': 'Mam nuga',
+    'modifier_disponibilite': 'Beẽ lebg',
     'securite_compte': 'Konto gũud',
     'inscription_consentement':
         'Fo konto maan, fo sẽkame tɩ fo bãngr na zãg '

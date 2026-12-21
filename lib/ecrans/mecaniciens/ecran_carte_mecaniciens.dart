@@ -528,7 +528,7 @@ class _EcranCarteMecaniciensState
               child: Icon(
                 Icons.location_on,
                 size: 44,
-                color: mecanicien.estDisponible
+                color: mecanicien.estDisponibleMaintenant()
                     ? CouleursMecanobf.vertForet
                     : CouleursMecanobf.texteSecondaire,
               ),
@@ -906,6 +906,15 @@ class _CarteMecanicien extends StatelessWidget {
     );
   }
 
+  /// Comme [_t], avec des paramètres entre accolades.
+  String _tp(String cle, Map<String, String> valeurs) {
+    return Traductions.texteAvec(
+      ServiceLangue.instance.langue,
+      cle,
+      valeurs,
+    );
+  }
+
   String _specialitesTexte() {
     return mecanicien.specialites.map(
       (String specialite) {
@@ -934,7 +943,25 @@ class _CarteMecanicien extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool ouvert = mecanicien.estOuvertMaintenant();
+    // Disponibilité calculée (étape 11) : mode automatique
+    // (dans les horaires) ou mode manuel (l'interrupteur
+    // du mécanicien). En mode automatique, on affiche aussi
+    // le prochain changement (« Ferme à 18:00 »).
+    final bool disponible =
+        mecanicien.estDisponibleMaintenant();
+    final ProchainChangement? prochain =
+        mecanicien.prochainChangement();
+    final String? texteChangement = prochain == null
+        ? null
+        : prochain.devientDisponible
+            ? _tp(
+                'ouvre_a_heure',
+                <String, String>{'heure': prochain.heure},
+              )
+            : _tp(
+                'ferme_a_heure',
+                <String, String>{'heure': prochain.heure},
+              );
 
     return Card(
       child: InkWell(
@@ -949,12 +976,12 @@ class _CarteMecanicien extends StatelessWidget {
               // coup d'œil, comme une lampe allumée.
               CircleAvatar(
                 radius: 28,
-                backgroundColor: mecanicien.estDisponible
+                backgroundColor: disponible
                     ? CouleursMecanobf.vertLime
                     : CouleursMecanobf.bordureLegere,
                 child: Icon(
                   Icons.build,
-                  color: mecanicien.estDisponible
+                  color: disponible
                       ? CouleursMecanobf.vertForet
                       : CouleursMecanobf.texteSecondaire,
                 ),
@@ -981,28 +1008,30 @@ class _CarteMecanicien extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: <Widget>[
-                        _pointStatut(ouvert),
+                        _pointStatut(disponible),
                         const SizedBox(width: 6),
                         Text(
-                          ouvert ? _t('ouvert') : _t('ferme'),
+                          disponible
+                              ? _t('disponible')
+                              : _t('pas_disponible'),
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: ouvert
+                            color: disponible
                                 ? CouleursMecanobf.vertForet
                                 : CouleursMecanobf.rougeBrique,
                           ),
                         ),
-                        if (mecanicien.estDisponible) ...<Widget>[
-                          const SizedBox(width: 10),
-                          _pointStatut(true),
-                          const SizedBox(width: 6),
-                          Text(
-                            _t('disponible'),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: CouleursMecanobf.vertForet,
+                        if (texteChangement != null) ...<Widget>[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '• $texteChangement',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall,
                             ),
                           ),
                         ],

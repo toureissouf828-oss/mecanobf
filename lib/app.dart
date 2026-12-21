@@ -23,9 +23,6 @@ import 'localisation/traductions.dart';
 /// Vert forêt : couleur principale, AppBar, titres, fonds sombres.
 const Color _vertForet = CouleursMecanobf.vertForet;
 
-/// Vert forêt profond : états appuyés et surfaces sombres.
-const Color _vertForetProfond = CouleursMecanobf.vertForetProfond;
-
 /// Blanc cassé : fond principal de l'application.
 const Color _blancCasse = CouleursMecanobf.blancCasse;
 

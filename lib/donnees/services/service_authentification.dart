@@ -223,6 +223,11 @@ class ServiceAuthentification {
       'specialites': specialites,
       'horaires': horaires,
       'est_disponible': estDisponible,
+      // Étape 11 : le nouvel interrupteur manuel reprend la
+      // disponibilité choisie à l'inscription, pour que les
+      // deux colonnes soient cohérentes dès la création du
+      // compte (le mode est 'manuel' par défaut).
+      'disponible_manuel': estDisponible,
       'est_visible': true,
       'abonnement_actif': true,
       'note_moyenne': 0,

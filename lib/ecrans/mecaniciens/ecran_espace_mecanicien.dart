@@ -266,84 +266,6 @@ class _EcranEspaceMecanicienState
     }
   }
 
-  Future<void> _changerDisponibilite(bool valeur) async {
-    final Mecanicien? mecanicien = _mecanicien;
-
-    if (mecanicien == null) {
-      return;
-    }
-
-    setState(() {
-      _mecanicien = Mecanicien(
-        id: mecanicien.id,
-        nomGarage: mecanicien.nomGarage,
-        nomMecanicien: mecanicien.nomMecanicien,
-        telephone: mecanicien.telephone,
-        adresse: mecanicien.adresse,
-        latitude: mecanicien.latitude,
-        longitude: mecanicien.longitude,
-        specialites: mecanicien.specialites,
-        horaires: mecanicien.horaires,
-        estDisponible: valeur,
-        estVisible: mecanicien.estVisible,
-        abonnementActif: mecanicien.abonnementActif,
-        noteMoyenne: mecanicien.noteMoyenne,
-        nombreAvis: mecanicien.nombreAvis,
-        createdAt: mecanicien.createdAt,
-        updatedAt: mecanicien.updatedAt,
-        distanceKm: mecanicien.distanceKm,
-        statutVerification: mecanicien.statutVerification,
-        photoGarageUrl: mecanicien.photoGarageUrl,
-        positionConfirmee: mecanicien.positionConfirmee,
-        dateVerification: mecanicien.dateVerification,
-        dateConfirmationPosition:
-            mecanicien.dateConfirmationPosition,
-        motifRefus: mecanicien.motifRefus,
-        resumeVerificationIa: mecanicien.resumeVerificationIa,
-      );
-    });
-
-    try {
-      final Mecanicien resultat =
-          await _serviceMecaniciens.modifierProfil(
-        nomGarage: mecanicien.nomGarage,
-        nomMecanicien: mecanicien.nomMecanicien,
-        telephone: mecanicien.telephone,
-        adresse: mecanicien.adresse,
-        specialites: mecanicien.specialites,
-        horaires: mecanicien.horaires,
-        estDisponible: valeur,
-      );
-
-      if (mounted) {
-        setState(() {
-          _mecanicien = resultat;
-        });
-      }
-    } on PostgrestException catch (erreur) {
-      if (mounted) {
-        setState(() {
-          _mecanicien = mecanicien;
-        });
-
-        _afficherMessage(erreur.message);
-      }
-    } catch (erreur) {
-      if (mounted) {
-        setState(() {
-          _mecanicien = mecanicien;
-        });
-
-        _afficherMessage(
-          _tp(
-            'erreur_modifier_disponibilite',
-            <String, String>{'erreur': '$erreur'},
-          ),
-        );
-      }
-    }
-  }
-
   void _afficherMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
@@ -530,6 +452,89 @@ class _EcranEspaceMecanicienState
     );
   }
 
+  /// Résumé du réglage de disponibilité, pour la carte de
+  /// statut de l'accueil (lecture seule, étape 11).
+  ///
+  /// En mode automatique : les horaires et le prochain
+  /// changement (« Ferme à 18:00 »). En mode manuel : juste
+  /// le mot « Manuel ».
+  String _resumeDisponibilite(Mecanicien mecanicien) {
+    if (mecanicien.modeDisponibilite != 'auto') {
+      return _t('disponibilite_manuel_texte');
+    }
+
+    final String horaires = _tp(
+      'disponibilite_auto_horaires',
+      <String, String>{
+        'ouverture': mecanicien.heureOuverture,
+        'fermeture': mecanicien.heureFermeture,
+      },
+    );
+
+    final ProchainChangement? prochain =
+        mecanicien.prochainChangement();
+
+    if (prochain == null) {
+      return horaires;
+    }
+
+    final String changement = prochain.devientDisponible
+        ? _tp(
+            'ouvre_a_heure',
+            <String, String>{'heure': prochain.heure},
+          )
+        : _tp(
+            'ferme_a_heure',
+            <String, String>{'heure': prochain.heure},
+          );
+
+    return '$horaires • $changement';
+  }
+
+  /// Carte de statut de disponibilité (lecture seule).
+  ///
+  /// Depuis l'étape 11, il n'y a plus d'interrupteur rapide
+  /// sur l'accueil du mécanicien : le réglage se fait
+  /// uniquement dans ses paramètres. Cette carte montre le
+  /// statut calculé en ce moment et le réglage choisi, avec
+  /// un bouton « Modifier » qui ouvre les paramètres.
+  Widget _construireCarteDisponibilite(
+    Mecanicien mecanicien,
+  ) {
+    final bool disponible =
+        mecanicien.estDisponibleMaintenant();
+
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          disponible
+              ? Icons.check_circle
+              : Icons.pause_circle_outline,
+          color: disponible
+              ? CouleursMecanobf.vertForet
+              : CouleursMecanobf.texteSecondaire,
+        ),
+        title: Text(
+          '${_t('disponibilite')} : '
+          '${disponible ? _t('disponible') : _t('pas_disponible')}',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            _resumeDisponibilite(mecanicien),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        trailing: TextButton(
+          onPressed: _modifierProfil,
+          child: Text(_t('modifier_disponibilite')),
+        ),
+        onTap: _modifierProfil,
+      ),
+    );
+  }
+
   Widget _construireInformation({
     required IconData icone,
     required String titre,
@@ -659,30 +664,7 @@ class _EcranEspaceMecanicienState
               const SizedBox(height: 16),
               _construireCarteVerification(mecanicien),
               const SizedBox(height: 16),
-              Card(
-                child: SwitchListTile(
-                  title: Text(
-                    _t('disponible_maintenant'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  subtitle: Text(
-                    mecanicien.estDisponible
-                        ? _t('disponible_aide_oui')
-                        : _t('disponible_aide_non'),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  value: mecanicien.estDisponible,
-                  onChanged: _changerDisponibilite,
-                  secondary: Icon(
-                    mecanicien.estDisponible
-                        ? Icons.check_circle
-                        : Icons.pause_circle_outline,
-                    color: mecanicien.estDisponible
-                        ? CouleursMecanobf.vertForet
-                        : CouleursMecanobf.texteSecondaire,
-                  ),
-                ),
-              ),
+              _construireCarteDisponibilite(mecanicien),
               const SizedBox(height: 16),
               _construireCarteAbonnement(),
               if (_estAdmin) ...<Widget>[
@@ -754,7 +736,10 @@ class _EcranModifierProfilMecanicienState
   late final TextEditingController _telephoneController;
   late final TextEditingController _adresseController;
 
-  late bool _estDisponible;
+  late String _modeDisponibilite;
+  late String _heureOuverture;
+  late String _heureFermeture;
+  late bool _disponibleManuel;
   late Map<String, dynamic> _horaires;
 
   final Set<String> _specialites =
@@ -799,7 +784,7 @@ class _EcranModifierProfilMecanicienState
       text: mecanicien.nomGarage,
     );
     _nomMecanicienController = TextEditingController(
-      text: mecanicien.nomMecanicien ?? '',
+      text: mecanicien.nomMecanicien,
     );
     _telephoneController = TextEditingController(
       text: mecanicien.telephone,
@@ -808,7 +793,10 @@ class _EcranModifierProfilMecanicienState
       text: mecanicien.adresse,
     );
 
-    _estDisponible = mecanicien.estDisponible;
+    _modeDisponibilite = mecanicien.modeDisponibilite;
+    _heureOuverture = mecanicien.heureOuverture;
+    _heureFermeture = mecanicien.heureFermeture;
+    _disponibleManuel = mecanicien.disponibleManuel;
     _specialites.addAll(mecanicien.specialites);
     _horaires = _copierHoraires(mecanicien.horaires);
   }
@@ -884,6 +872,40 @@ class _EcranModifierProfilMecanicienState
     });
   }
 
+  /// Change l'heure d'ouverture ou de fermeture du mode
+  /// automatique (étape 11), avec le sélecteur d'heure du
+  /// téléphone.
+  Future<void> _modifierHeureDisponibilite({
+    required String type,
+  }) async {
+    final String valeurActuelle =
+        type == 'ouverture' ? _heureOuverture : _heureFermeture;
+
+    final TimeOfDay heureInitiale =
+        _convertirTimeOfDay(valeurActuelle);
+
+    final TimeOfDay? nouvelleHeure =
+        await showTimePicker(
+      context: context,
+      initialTime: heureInitiale,
+      helpText: type == 'ouverture'
+          ? _t('heure_ouverture')
+          : _t('heure_fermeture'),
+    );
+
+    if (nouvelleHeure == null) {
+      return;
+    }
+
+    setState(() {
+      if (type == 'ouverture') {
+        _heureOuverture = _formaterHeure(nouvelleHeure);
+      } else {
+        _heureFermeture = _formaterHeure(nouvelleHeure);
+      }
+    });
+  }
+
   TimeOfDay _convertirTimeOfDay(String valeur) {
     final List<String> parties = valeur.split(':');
 
@@ -928,6 +950,17 @@ class _EcranModifierProfilMecanicienState
     });
 
     try {
+      // La disponibilité effective au moment de
+      // l'enregistrement : elle garde la colonne
+      // 'est_disponible' cohérente avec le nouveau réglage.
+      final bool disponibleEffectif =
+          Mecanicien.calculerDisponibilite(
+        mode: _modeDisponibilite,
+        ouverture: _heureOuverture,
+        fermeture: _heureFermeture,
+        manuel: _disponibleManuel,
+      );
+
       final Mecanicien resultat =
           await widget.serviceMecaniciens.modifierProfil(
         nomGarage: _nomGarageController.text,
@@ -936,7 +969,11 @@ class _EcranModifierProfilMecanicienState
         adresse: _adresseController.text,
         specialites: _specialites.toList(),
         horaires: _horaires,
-        estDisponible: _estDisponible,
+        estDisponible: disponibleEffectif,
+        modeDisponibilite: _modeDisponibilite,
+        heureOuverture: _heureOuverture,
+        heureFermeture: _heureFermeture,
+        disponibleManuel: _disponibleManuel,
       );
 
       if (!mounted) {
@@ -1148,19 +1185,101 @@ class _EcranModifierProfilMecanicienState
                 libelle: _t('specialite_camion'),
               ),
               const SizedBox(height: 12),
-              SwitchListTile(
+              Text(
+                _t('disponibilite'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _t('mode_disponibilite'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
-                title: Text(
-                  _t('disponible_maintenant'),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                value: _estDisponible,
-                onChanged: (bool valeur) {
-                  setState(() {
-                    _estDisponible = valeur;
-                  });
+                title: Text(_t('mode_disponibilite_auto')),
+                subtitle: Text(_t('mode_auto_aide')),
+                value: 'auto',
+                groupValue: _modeDisponibilite,
+                onChanged: (String? valeur) {
+                  if (valeur != null) {
+                    setState(() {
+                      _modeDisponibilite = valeur;
+                    });
+                  }
                 },
               ),
+              RadioListTile<String>(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_t('mode_disponibilite_manuel')),
+                subtitle: Text(_t('mode_manuel_aide')),
+                value: 'manuel',
+                groupValue: _modeDisponibilite,
+                onChanged: (String? valeur) {
+                  if (valeur != null) {
+                    setState(() {
+                      _modeDisponibilite = valeur;
+                    });
+                  }
+                },
+              ),
+              if (_modeDisponibilite == 'auto') ...<Widget>[
+                const SizedBox(height: 8),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          _modifierHeureDisponibilite(
+                            type: 'ouverture',
+                          );
+                        },
+                        child: Text(
+                          '${_t('heure_ouverture')}\n'
+                          '$_heureOuverture',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          _modifierHeureDisponibilite(
+                            type: 'fermeture',
+                          );
+                        },
+                        child: Text(
+                          '${_t('heure_fermeture')}\n'
+                          '$_heureFermeture',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ] else ...<Widget>[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    _t('je_suis_disponible'),
+                    style:
+                        Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: Text(
+                    _disponibleManuel
+                        ? _t('disponible_aide_oui')
+                        : _t('disponible_aide_non'),
+                    style:
+                        Theme.of(context).textTheme.bodySmall,
+                  ),
+                  value: _disponibleManuel,
+                  onChanged: (bool valeur) {
+                    setState(() {
+                      _disponibleManuel = valeur;
+                    });
+                  },
+                ),
+              ],
               const SizedBox(height: 20),
               Text(
                 _t('horaires_ouverture'),

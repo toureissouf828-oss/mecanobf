@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../configuration/theme_mecanobf.dart';
-import '../../donnees/modeles/profil.dart';
 import '../../donnees/services/service_authentification.dart';
 import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';

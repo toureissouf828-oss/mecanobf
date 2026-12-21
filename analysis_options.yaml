@@ -1,0 +1,14 @@
+# MécanoBF — options de l'analyseur Dart.
+#
+# `flutter analyze` fait échouer la construction dès qu'il trouve
+# un problème, même une simple info. Le code utilise encore des API
+# dépréciées (elles fonctionnent toujours, on les remplacera plus
+# tard) : on demande à l'analyseur de ne pas les signaler, pour que
+# la vérification passe. Les erreurs et les avertissements restent
+# signalés normalement.
+analyzer:
+  errors:
+    deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**

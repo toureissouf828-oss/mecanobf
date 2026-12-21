@@ -112,7 +112,7 @@ class ServiceMecaniciens {
 
         final bool correspondOuverture =
             !filtres.ouvertMaintenant ||
-                mecanicien.estOuvertMaintenant();
+                mecanicien.estDisponibleMaintenant();
 
         return correspondRecherche &&
             correspondSpecialite &&
@@ -133,6 +133,10 @@ class ServiceMecaniciens {
   }
 
   /// Trouve le mécanicien le plus proche et disponible.
+  ///
+  /// La disponibilité utilisée est la disponibilité calculée
+  /// (étape 11) : mode automatique (dans les horaires) ou
+  /// mode manuel (l'interrupteur du mécanicien).
   Mecanicien? trouverLePlusAdapte(
     List<Mecanicien> mecaniciens,
   ) {
@@ -140,24 +144,10 @@ class ServiceMecaniciens {
       return null;
     }
 
-    final List<Mecanicien> disponiblesOuverts =
-        mecaniciens
-            .where(
-              (Mecanicien mecanicien) =>
-                  mecanicien.estDisponible &&
-                  mecanicien.estOuvertMaintenant(),
-            )
-            .toList();
-
-    if (disponiblesOuverts.isNotEmpty) {
-      _trierParDistance(disponiblesOuverts);
-      return disponiblesOuverts.first;
-    }
-
     final List<Mecanicien> disponibles = mecaniciens
         .where(
           (Mecanicien mecanicien) =>
-              mecanicien.estDisponible,
+              mecanicien.estDisponibleMaintenant(),
         )
         .toList();
 
@@ -192,6 +182,15 @@ class ServiceMecaniciens {
   }
 
   /// Modifie les informations du mécanicien connecté.
+  ///
+  /// Les paramètres de disponibilité (étape 11) sont
+  /// facultatifs : quand ils sont donnés, ils sont
+  /// enregistrés en même temps que le reste du profil.
+  /// 'estDisponible' reste obligatoire : l'écran des
+  /// paramètres y met la disponibilité effective calculée
+  /// au moment de l'enregistrement, pour que la colonne
+  /// 'est_disponible' reste cohérente avec le nouveau
+  /// réglage (les anciennes lectures l'utilisent encore).
   Future<Mecanicien> modifierProfil({
     required String nomGarage,
     required String? nomMecanicien,
@@ -200,6 +199,10 @@ class ServiceMecaniciens {
     required List<String> specialites,
     required Map<String, dynamic> horaires,
     required bool estDisponible,
+    String? modeDisponibilite,
+    String? heureOuverture,
+    String? heureFermeture,
+    bool? disponibleManuel,
   }) async {
     final User? utilisateur = _client.auth.currentUser;
 
@@ -215,20 +218,39 @@ class ServiceMecaniciens {
       );
     }
 
+    final Map<String, dynamic> donnees =
+        <String, dynamic>{
+      'nom_garage': nomGarage.trim(),
+      'nom_mecanicien':
+          nomMecanicien?.trim().isEmpty == true
+              ? null
+              : nomMecanicien?.trim(),
+      'telephone': telephone.trim(),
+      'adresse': adresse.trim(),
+      'specialites': specialites,
+      'horaires': horaires,
+      'est_disponible': estDisponible,
+    };
+
+    if (modeDisponibilite != null) {
+      donnees['mode_disponibilite'] = modeDisponibilite;
+    }
+
+    if (heureOuverture != null) {
+      donnees['heure_ouverture'] = heureOuverture;
+    }
+
+    if (heureFermeture != null) {
+      donnees['heure_fermeture'] = heureFermeture;
+    }
+
+    if (disponibleManuel != null) {
+      donnees['disponible_manuel'] = disponibleManuel;
+    }
+
     final Map<String, dynamic> resultat = await _client
         .from('mecaniciens')
-        .update(<String, dynamic>{
-          'nom_garage': nomGarage.trim(),
-          'nom_mecanicien':
-              nomMecanicien?.trim().isEmpty == true
-                  ? null
-                  : nomMecanicien?.trim(),
-          'telephone': telephone.trim(),
-          'adresse': adresse.trim(),
-          'specialites': specialites,
-          'horaires': horaires,
-          'est_disponible': estDisponible,
-        })
+        .update(donnees)
         .eq('id', utilisateur.id)
         .select()
         .single();

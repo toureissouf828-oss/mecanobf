@@ -656,8 +656,25 @@ class _EcranFicheMecanicienState
 
   @override
   Widget build(BuildContext context) {
-    final bool ouvert =
-        widget.mecanicien.estOuvertMaintenant();
+    // Disponibilité calculée (étape 11) : mode automatique
+    // (dans les horaires) ou mode manuel (l'interrupteur
+    // du mécanicien). En mode automatique, on affiche aussi
+    // le prochain changement (« Ferme à 18:00 »).
+    final bool disponible =
+        widget.mecanicien.estDisponibleMaintenant();
+    final ProchainChangement? prochain =
+        widget.mecanicien.prochainChangement();
+    final String? texteChangement = prochain == null
+        ? null
+        : prochain.devientDisponible
+            ? _tp(
+                'ouvre_a_heure',
+                <String, String>{'heure': prochain.heure},
+              )
+            : _tp(
+                'ferme_a_heure',
+                <String, String>{'heure': prochain.heure},
+              );
 
     return Scaffold(
       appBar: AppBar(
@@ -718,12 +735,12 @@ class _EcranFicheMecanicienState
                               const SizedBox(height: 8),
                               Row(
                                 children: <Widget>[
-                                  _pointStatutSombre(ouvert),
+                                  _pointStatutSombre(disponible),
                                   const SizedBox(width: 6),
                                   Text(
-                                    ouvert
-                                        ? _t('ouvert_maintenant')
-                                        : _t('ferme'),
+                                    disponible
+                                        ? _t('disponible')
+                                        : _t('pas_disponible'),
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
@@ -732,24 +749,20 @@ class _EcranFicheMecanicienState
                                           .withValues(alpha: 0.9),
                                     ),
                                   ),
-                                  if (widget
-                                      .mecanicien.estDisponible) ...<Widget>[
-                                    const SizedBox(width: 12),
-                                    _pointStatutSombre(true),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      _t('disponible'),
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: CouleursMecanobf
-                                            .blancCasse
-                                            .withValues(alpha: 0.9),
-                                      ),
-                                    ),
-                                  ],
                                 ],
                               ),
+                              if (texteChangement != null) ...<Widget>[
+                                const SizedBox(height: 4),
+                                Text(
+                                  texteChangement,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: CouleursMecanobf
+                                        .blancCasse
+                                        .withValues(alpha: 0.75),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
