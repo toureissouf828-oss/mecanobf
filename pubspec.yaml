@@ -1,0 +1,59 @@
+name: mecanobf
+description: "MécanoBF - Trouver un mécanicien près de vous, au Burkina Faso."
+# Empêche la publication accidentelle de cette application sur pub.dev.
+publish_to: 'none'
+# Version de l'application.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+# Dépendances utilisées par l'application.
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Icônes Cupertino (iOS).
+  cupertino_icons: ^1.0.8
+  # Supabase : authentification et base de données.
+  supabase_flutter: ^2.0.0
+  # Carte OpenStreetMap.
+  flutter_map: ^8.4.0
+  # Latitude et longitude pour flutter_map.
+  # Version 0.9.1 : flutter_map_tile_caching 10.1.1 exige latlong2
+  # ^0.9.1, incompatible avec ^0.10.1. Le code n'utilise que
+  # LatLng et LatLngBounds, identiques dans les deux versions.
+  latlong2: ^0.9.1
+  # Position GPS de l'utilisateur.
+  geolocator: ^14.2.0
+  # Téléphone, WhatsApp et itinéraire.
+  url_launcher: ^6.3.3
+  # Cartes hors-ligne par ville (téléchargement des tuiles
+  # OpenStreetMap). Ne fonctionne pas sur le web.
+  flutter_map_tile_caching: ^10.1.1
+  # Sauvegarde locale : mécaniciens gardés hors-ligne sur le
+  # téléphone.
+  shared_preferences: ^2.3.0
+  # Appels à OpenRouter pour la vérification des mécaniciens
+  # (étape 10). Fonctionne sur toutes les plateformes.
+  http: ^1.2.0
+  # Choix de la photo du garage (appareil photo ou galerie)
+  # pour la vérification des mécaniciens (étape 10).
+  image_picker: ^1.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # Règles de style du code, recommandées par Flutter.
+  flutter_lints: ^4.0.0
+
+# La section suivante définit les ressources de l'application
+# (images, polices...).
+flutter:
+  uses-material-design: true
+
+  # Pour ajouter des images ou des polices, il faut les
+  # déclarer ici.
+  # assets:
+  #   - images/logo.png
