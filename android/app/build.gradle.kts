@@ -18,6 +18,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Run n°11 : le lint d'AGP 9 plante sur Java 17 (voir build.gradle.kts
+    // racine) — on désactive les contrôles lint de la release.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "bf.mecanobf"
