@@ -31,22 +31,34 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = 36
-        // Run n°12 (2026-12-21) : la release a échoué par manque de place
-        // disque sur le runner (« No space left on device ») — le build
-        // debug + la release en 3 ABI (--split-per-abi : arm64, armeabi-v7a,
-        // x86_64) + R8 dépassent le disque du runner. Le workflow ne
-        // publie que l'APK arm64 : on ne construit donc que cette ABI,
-        // ce qui supprime les deux autres builds release (dont
-        // l'extraction JNI x86_64 qui a échoué sur mergeReleaseNativeLibs).
-        ndk {
-            abiFilters += "arm64-v8a"
-        }
+        // Run n°13 (2026-12-21) : le bloc `ndk { abiFilters += "arm64-v8a" }`
+        // ajouté au run n°12 a cassé la release : AGP refuse
+        // « 'arm64-v8a' in ndk abiFilters cannot be present when splits
+        // abi filters are set » — `flutter build apk --split-per-abi`
+        // fait configurer les splits (armeabi-v7a, x86_64, arm64-v8a)
+        // par le plugin Flutter. Le filtre arm64 se fait donc par les
+        // splits (bloc `splits` ci-dessous), pas par abiFilters.
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // Run n°13 (2026-12-21) : ne construire que l'APK arm64 en release.
+    // Le plugin Flutter configure les splits pendant son apply() (avant
+    // ce bloc) avec les 3 ABI cibles ; ce bloc s'exécute après et
+    // remplace la liste par arm64-v8a seule. Le workflow ne publie que
+    // l'APK arm64, et ça évite les deux autres builds release qui ont
+    // saturé le disque du runner au run n°12.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
     }
 
     buildTypes {
