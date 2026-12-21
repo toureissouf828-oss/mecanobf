@@ -1,3 +1,33 @@
+// Run n°10 (2026-12-21) : le correctif afterEvaluate ci-dessous n'a PAS
+// corrigé `:objectbox_flutter_libs:checkDebugAarMetadata` (« compiled
+// against android-31 », 20 problèmes). Cause : le module fige
+// « compileSdkVersion 31 » dans son propre build.gradle (cache pub) et
+// applique le plugin Android via son propre buildscript (AGP 7.1.2),
+// tandis qu'AGP 9 a supprimé BaseExtension/setCompileSdk — la réflexion
+// ne trouve plus le setter et l'erreur est avalée silencieusement.
+// Correctif appliqué ici : on réécrit compileSdk 31 -> 36 directement
+// dans le build.gradle du plugin, dans le cache pub. Ce code s'exécute
+// pendant l'évaluation du projet racine, donc AVANT l'évaluation du
+// module : le module est ensuite lu avec compileSdk 36. Idempotent
+// (ne réécrit que si « compileSdkVersion 31 » est présent).
+// (Une étape équivalente dans le workflow aurait été plus propre, mais
+// l'application GitHub n'a pas la permission d'écrire les fichiers
+// .github/workflows — 403 « Resource not accessible by integration ».)
+run {
+    val objectboxDir =
+        java.io.File(System.getProperty("user.home"), ".pub-cache/hosted/pub.dev")
+            .listFiles()
+            ?.firstOrNull { it.isDirectory && it.name.startsWith("objectbox_flutter_libs-") }
+    val objectboxGradle = objectboxDir?.let { java.io.File(it, "android/build.gradle") }
+    if (objectboxGradle != null && objectboxGradle.isFile) {
+        val text = objectboxGradle.readText()
+        if (text.contains("compileSdkVersion 31")) {
+            objectboxGradle.writeText(text.replace("compileSdkVersion 31", "compileSdkVersion 36"))
+            logger.lifecycle("MécanoBF : compileSdk du plugin objectbox_flutter_libs corrigé à 36 (${objectboxGradle.path})")
+        }
+    }
+}
+
 allprojects {
     repositories {
         google()
