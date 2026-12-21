@@ -19,17 +19,30 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
-// Run n°7 (2026-12-21) : la tâche :objectbox_flutter_libs:checkDebugAarMetadata
-// échoue parce que le module objectbox_flutter_libs 4.3.1 (dépendance
-// transitive de flutter_map_tile_caching) fixe compileSdkVersion 31 dans
-// son propre build.gradle, alors que ses dépendances AndroidX exigent
-// compileSdk 34/35. Le compileSdk = 36 de l'application ne s'applique
-// pas aux modules des plugins : on l'impose ici à chaque sous-projet
-// Android (bibliothèque ou application), après son évaluation.
+// Run n°8 (2026-12-21) : le bloc afterEvaluate précédent plantait la
+// configuration du projet (« Cannot run Project.afterEvaluate(Action)
+// when the project is already evaluated », build.gradle.kts ligne 32) :
+// la ligne `project.evaluationDependsOn(":app")` ci-dessus force
+// l'évaluation de :app pendant l'évaluation du projet racine, donc
+// avant l'enregistrement du callback afterEvaluate. On impose donc
+// compileSdk 36 dès l'application du plugin Android, pendant
+// l'évaluation du sous-projet, via withPlugin (pas de afterEvaluate).
 // Sans type AGP (non visible dans ce script racine), on passe par
 // réflexion sur le setter setCompileSdk(int) de l'extension « android ».
 subprojects {
-    afterEvaluate {
+    pluginManager.withPlugin("com.android.library") {
+        extensions.findByName("android")?.let { androidExt ->
+            try {
+                androidExt.javaClass.getMethod(
+                    "setCompileSdk",
+                    Int::class.javaPrimitiveType,
+                ).invoke(androidExt, 36)
+            } catch (_: NoSuchMethodException) {
+                // Module sans compileSdk : rien à faire.
+            }
+        }
+    }
+    pluginManager.withPlugin("com.android.application") {
         extensions.findByName("android")?.let { androidExt ->
             try {
                 androidExt.javaClass.getMethod(
