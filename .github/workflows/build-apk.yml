@@ -1,0 +1,122 @@
+name: Construire l'APK MécanoBF
+
+# Construit l'application Android MécanoBF (Flutter) sur les serveurs
+# de GitHub. Déclenché à chaque push sur main, ou à la main.
+# L'APK est publiée comme artefact du workflow, et aussi enregistrée
+# dans le dépôt (dossier build-output/) avec un fichier build-status.txt
+# qui indique SUCCESS ou FAILURE.
+#
+# Les valeurs Supabase et OpenRouter sont des valeurs factices :
+# avec elles, l'application démarre sur son écran « configuration
+# manquante ». Les vraies valeurs iront plus tard dans les secrets
+# GitHub (voir README.md).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Installer Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.5.0
+
+      - name: Restaurer les fichiers non poussés (binaires)
+        run: |
+          set -e
+          # Les icônes du lanceur (.png) et gradle-wrapper.jar sont des
+          # fichiers binaires : ils ne sont pas dans le dépôt. On les
+          # restaure ici avant la compilation.
+          ICON_SRC="$(dirname "$(dirname "$(command -v flutter)")")/packages/flutter_tools/templates/app/android.tmpl/app/src/main/res"
+          for d in hdpi mdpi xhdpi xxhdpi xxxhdpi; do
+            if [ -f "$ICON_SRC/mipmap-$d/ic_launcher.png" ]; then
+              cp "$ICON_SRC/mipmap-$d/ic_launcher.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            else
+              # Secours : une petite image PNG valide (1x1 transparent).
+              echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            fi
+          done
+          # Régénère gradle-wrapper.jar (et gradlew) pour Gradle 9.5.0.
+          cd android && gradle wrapper --gradle-version 9.5.0
+          ls -la app/src/main/res/mipmap-hdpi/ic_launcher.png gradle/wrapper/gradle-wrapper.jar
+
+      - name: Installer les dépendances
+        run: flutter pub get
+
+      - name: Analyser le code
+        run: flutter analyze
+
+      - name: Construire l'APK de débogage
+        run: flutter build apk --debug --dart-define=SUPABASE_URL=https://exemple.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=factice --dart-define=OPENROUTER_API_KEY=factice
+
+      - name: Construire l'APK release (arm64)
+        run: flutter build apk --release --split-per-abi --dart-define=SUPABASE_URL=https://exemple.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=factice --dart-define=OPENROUTER_API_KEY=factice
+
+      - name: Publier l'APK de débogage (artefact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mecanobf-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publier l'APK release arm64 (artefact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mecanobf-release-arm64-apk
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+
+      - name: Enregistrer le statut et les APK dans le dépôt
+        if: success()
+        run: |
+          set -e
+          echo "SUCCESS $(date -u +%Y-%m-%dT%H:%M:%SZ) run $GITHUB_RUN_ID" > build-status.txt
+          mkdir -p build-output
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build-output/mecanobf-release-arm64.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk build-output/mecanobf-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add build-status.txt build-output/
+          git commit -m "APK construite (run $GITHUB_RUN_ID) [skip ci]"
+          git push origin HEAD:main
+
+  signale-echec:
+    needs: build-apk
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Enregistrer l'échec
+        run: |
+          set -e
+          echo "FAILURE $(date -u +%Y-%m-%dT%H:%M:%SZ) run $GITHUB_RUN_ID" > build-status.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add build-status.txt
+          git commit -m "Échec de la construction (run $GITHUB_RUN_ID) [skip ci]"
+          git push origin HEAD:main
