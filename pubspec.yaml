@@ -25,7 +25,7 @@ dependencies:
   # LatLng et LatLngBounds, identiques dans les deux versions.
   latlong2: ^0.9.1
   # Position GPS de l'utilisateur.
-  geolocator: ^14.2.0
+  geolocator: ^13.0.4
   # Téléphone, WhatsApp et itinéraire.
   url_launcher: ^6.3.3
   # Cartes hors-ligne par ville (téléchargement des tuiles
