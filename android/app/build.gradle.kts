@@ -46,37 +46,8 @@ android {
         versionName = flutter.versionName
     }
 
-    // Run n°14 (2026-12-21) : le filtre arm64 ne doit s'appliquer QUE
-    // quand le build passe `--split-per-abi` (étape release du workflow).
-    // Vérifié dans le code source du plugin Flutter 3.50.3
-    // (FlutterPlugin.kt / FlutterPluginUtils.kt) :
-    //  - AVEC `--split-per-abi`, le plugin configure les splits (3 ABI) ;
-    //    ce bloc les réduit alors à arm64-v8a seule, et le workflow ne
-    //    publie que app-arm64-v8a-release.apk.
-    //  - SANS `--split-per-abi` (gradle wrapper, flutter analyze, build
-    //    debug), le plugin configure `ndk.abiFilters` = les 3 ABI, et
-    //    AGP refuse toute cohabitation abiFilters/splits : le bloc
-    //    inconditionnel du run n°13 a donc cassé la configuration dès
-    //    l'étape « Restaurer les fichiers » du run n°14, avant même le
-    //    build. D'où le test sur la propriété `split-per-abi`, le même
-    //    que celui du plugin (`shouldProjectSplitPerAbi`).
-    // Sans ce filtre, le debug reste un APK unique (app-debug.apk), ce
-    // que l'étape de publication du workflow attend.
-    // Le plugin Flutter configure les splits pendant son apply() (avant
-    // ce bloc) avec les 3 ABI cibles ; ce bloc s'exécute après et
-    // remplace la liste par arm64-v8a seule. Le workflow ne publie que
-    // l'APK arm64, et ça évite les deux autres builds release qui ont
-    // saturé le disque du runner au run n°12.
-    if (project.findProperty("split-per-abi")?.toString()?.toBoolean() == true) {
-        splits {
-            abi {
-                isEnable = true
-                reset()
-                include("arm64-v8a")
-                isUniversalApk = false
-            }
-        }
-    }
+    // Le filtrage d'architecture (ex. --target-platform android-arm64) est
+    // géré directement par Flutter CLI sans écraser les splits Gradle.
 
     buildTypes {
         release {
