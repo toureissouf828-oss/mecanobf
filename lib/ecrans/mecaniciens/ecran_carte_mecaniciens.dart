@@ -799,16 +799,6 @@ class _EcranCarteMecaniciensState
       appBar: AppBar(
         title: Text(_t('mecaniciens_proches')),
         actions: <Widget>[
-          PopupMenuButton<ThemeMode>(
-            icon: const Icon(Icons.brightness_6),
-            initialValue: ServicePreferences.theme.value,
-            onSelected: ServicePreferences.definirTheme,
-            itemBuilder: (_) => const <PopupMenuEntry<ThemeMode>>[
-              PopupMenuItem(value: ThemeMode.light, child: Text('Clair')),
-              PopupMenuItem(value: ThemeMode.dark, child: Text('Sombre')),
-              PopupMenuItem(value: ThemeMode.system, child: Text('Système')),
-            ],
-          ),
           IconButton(
             tooltip: _t('cartes_hors_ligne'),
             onPressed: _ouvrirCartesHorsLigne,

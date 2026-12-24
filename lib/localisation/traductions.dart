@@ -225,6 +225,11 @@ class Traductions {
     'langue_dioula': 'Dioula',
     'langue_moore': 'Mooré',
     'choisir_langue': 'Choisir la langue',
+    'parametres': 'Paramètres',
+    'theme': 'Thème',
+    'theme_clair': 'Clair',
+    'theme_sombre': 'Sombre',
+    'theme_systeme': 'Système',
     'erreur_sauvegarde_langue':
         'La langue a été changée sur ce téléphone, mais elle n’a '
         'pas pu être enregistrée sur votre compte.',
@@ -642,6 +647,11 @@ class Traductions {
     'langue_dioula': 'Julakan',
     'langue_moore': 'Mòoré',
     'choisir_langue': 'Kan sugandi',
+    'parametres': 'Paramètres',
+    'theme': 'Thème',
+    'theme_clair': 'Clair',
+    'theme_sombre': 'Sombre',
+    'theme_systeme': 'Système',
     'erreur_sauvegarde_langue':
         'Kan yɛlɛmana telefɔn in na, nka a ma se ka mara '
         'i ka konto kan.',
@@ -1042,6 +1052,11 @@ class Traductions {
     'langue_dioula': 'Julakan',
     'langue_moore': 'Mòoré',
     'choisir_langue': 'Langue sẽk',
+    'parametres': 'Paramètres',
+    'theme': 'Thème',
+    'theme_clair': 'Clair',
+    'theme_sombre': 'Sombre',
+    'theme_systeme': 'Système',
     'erreur_sauvegarde_langue':
         'Langue yɛlɛmana telefõ in na, nka a zãg ma tõe ye '
         'i ka konto pʋgẽ.',
