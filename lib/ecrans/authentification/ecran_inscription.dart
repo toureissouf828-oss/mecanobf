@@ -671,6 +671,22 @@ class _EcranInscriptionState extends State<EcranInscription> {
             _modifierSpecialite('camion', valeur ?? false);
           },
         ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(_t('specialite_collage_chaud')),
+          value: _specialitesSelectionnees.contains('collage_chaud'),
+          onChanged: (bool? valeur) {
+            _modifierSpecialite('collage_chaud', valeur ?? false);
+          },
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(_t('specialite_lavage')),
+          value: _specialitesSelectionnees.contains('lavage'),
+          onChanged: (bool? valeur) {
+            _modifierSpecialite('lavage', valeur ?? false);
+          },
+        ),
         const SizedBox(height: 12),
         Text(
           _t('horaires_habituels'),

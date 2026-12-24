@@ -653,6 +653,24 @@ class _EcranCarteMecaniciensState
                   ),
                   const SizedBox(width: 8),
                   FilterChip(
+                    label: Text(_t('specialite_collage_chaud')),
+                    selected:
+                        _specialiteSelectionnee == 'collage_chaud',
+                    onSelected: (_) {
+                      _selectionnerSpecialite('collage_chaud');
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
+                    label: Text(_t('specialite_lavage')),
+                    selected:
+                        _specialiteSelectionnee == 'lavage',
+                    onSelected: (_) {
+                      _selectionnerSpecialite('lavage');
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  FilterChip(
                     label: Text(_t('ouvert_maintenant')),
                     selected: _filtreOuvertMaintenant,
                     onSelected: (bool selectionne) {

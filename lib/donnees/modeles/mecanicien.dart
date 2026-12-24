@@ -118,7 +118,8 @@ class Mecanicien {
   }
 
   /// Vérifie si le mécanicien fait la spécialité demandée.
-  /// Par exemple : 'moto', 'voiture' ou 'camion'.
+  /// Par exemple : 'moto', 'voiture', 'camion', 'collage_chaud'
+  /// ou 'lavage'.
   bool possedeSpecialite(String specialite) {
     return specialites.contains(specialite);
   }
