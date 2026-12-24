@@ -360,6 +360,7 @@ class Traductions {
         'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
     'telechargement_plan': 'Plan',
     'telechargement_satellite': 'Vue satellite',
+    'carte_plein_ecran': 'Carte plein écran',
 
     // Abonnements (étape 8).
     'abonnement': 'Abonnement',
@@ -782,6 +783,7 @@ class Traductions {
         'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
     'telechargement_plan': 'Plan',
     'telechargement_satellite': 'Vue satellite',
+    'carte_plein_ecran': 'Carte plein écran',
 
     // Abonnmanw (sɛbɛn 8).
     'abonnement': 'Abonnman',
@@ -1193,6 +1195,7 @@ class Traductions {
         'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
     'telechargement_plan': 'Plan',
     'telechargement_satellite': 'Vue satellite',
+    'carte_plein_ecran': 'Carte plein écran',
 
     // Abonnma (stap 8).
     'abonnement': 'Abonnma',

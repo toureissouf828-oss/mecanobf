@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -15,6 +17,7 @@ import '../../donnees/services/service_preferences.dart';
 import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';
 import '../cartes/ecran_cartes_hors_ligne.dart';
+import 'ecran_carte_plein_ecran.dart';
 import 'ecran_fiche_mecanicien.dart';
 
 class EcranCarteMecaniciens extends StatefulWidget {
@@ -129,8 +132,31 @@ class _EcranCarteMecaniciensState
     _chargerPositionEtMecaniciens();
   }
 
+  /// Minuteur de l'appui long sur la carte (≈ 1,5 s) qui ouvre
+  /// la carte en plein écran.
+  Timer? _minuteurAppuiLong;
+
+  /// Position du doigt au début de l'appui long (pour annuler
+  /// si le doigt glisse).
+  Offset? _positionAppuiLong;
+
+  /// Moment du dernier appui long déclenché : un appui sur un
+  /// marqueur juste après ne doit pas ouvrir sa fiche.
+  DateTime? _dernierAppuiLong;
+
+  /// Durée de maintien du doigt pour ouvrir le plein écran :
+  /// un appui long léger, comme celui des téléphones (ni le
+  /// déclenchement très court, ni deux secondes).
+  static const Duration _dureeAppuiLongPleinEcran =
+      Duration(milliseconds: 1500);
+
+  /// Distance maximale du glissement du doigt pendant l'appui
+  /// long (au-delà, c'est un déplacement de la carte).
+  static const double _toleranceAppuiLong = 12;
+
   @override
   void dispose() {
+    _minuteurAppuiLong?.cancel();
     _fournisseurTuiles?.dispose();
     _fournisseurTuilesSatellite?.dispose();
     _rechercheController.dispose();
@@ -436,7 +462,77 @@ class _EcranCarteMecaniciensState
     );
   }
 
+  /// Le doigt se pose sur la carte : on lance le minuteur de
+  /// l'appui long (≈ 1,5 s) qui ouvrira le plein écran.
+  void _demarrerMinuteurAppuiLong(PointerDownEvent evenement) {
+    _minuteurAppuiLong?.cancel();
+    _positionAppuiLong = evenement.position;
+    _minuteurAppuiLong =
+        Timer(_dureeAppuiLongPleinEcran, _ouvrirCartePleinEcran);
+  }
+
+  /// Le doigt glisse sur la carte : si le glissement dépasse la
+  /// tolérance, ce n'est plus un appui long, on annule.
+  void _surveillerAppuiLong(PointerMoveEvent evenement) {
+    final Offset? depart = _positionAppuiLong;
+
+    if (depart == null) {
+      return;
+    }
+
+    if ((evenement.position - depart).distance >
+        _toleranceAppuiLong) {
+      _annulerMinuteurAppuiLong();
+    }
+  }
+
+  /// Le doigt se lève ou le geste est annulé : on annule
+  /// l'appui long.
+  void _annulerMinuteurAppuiLong() {
+    _minuteurAppuiLong?.cancel();
+    _minuteurAppuiLong = null;
+    _positionAppuiLong = null;
+  }
+
+  /// Ouvre la carte en plein écran, avec le même centre, le
+  /// même zoom, les mêmes marqueurs et le même mode (satellite
+  /// ou plan) que la carte actuelle.
+  void _ouvrirCartePleinEcran() {
+    _annulerMinuteurAppuiLong();
+    _dernierAppuiLong = DateTime.now();
+
+    final LatLng centre = _mapController.camera.center;
+    final double zoom = _mapController.camera.zoom;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return EcranCartePleinEcran(
+            centre: centre,
+            zoom: zoom,
+            satellite: _vueSatellite,
+            fournisseurTuiles: _vueSatellite
+                ? _fournisseurTuilesSatellite
+                : _fournisseurTuiles,
+            mecaniciens: _mecaniciens,
+            positionUtilisateur: _positionUtilisateur,
+            atelier: _atelier,
+          );
+        },
+      ),
+    );
+  }
+
   void _ouvrirFiche(Mecanicien mecanicien) {
+    // Un appui sur un marqueur juste après un appui long qui a
+    // ouvert le plein écran ne doit pas ouvrir la fiche.
+    final DateTime? dernierAppuiLong = _dernierAppuiLong;
+
+    if (dernierAppuiLong != null &&
+        DateTime.now().difference(dernierAppuiLong).inSeconds < 2) {
+      return;
+    }
+
     final PositionUtilisateur? position =
         _positionUtilisateur;
 
@@ -992,7 +1088,16 @@ class _EcranCarteMecaniciensState
                     height: hauteurCarte,
                     child: Stack(
                       children: <Widget>[
-                        _construireCarte(),
+                        Listener(
+                          onPointerDown:
+                              _demarrerMinuteurAppuiLong,
+                          onPointerMove: _surveillerAppuiLong,
+                          onPointerUp: (_) =>
+                              _annulerMinuteurAppuiLong(),
+                          onPointerCancel: (_) =>
+                              _annulerMinuteurAppuiLong(),
+                          child: _construireCarte(),
+                        ),
                         Positioned(
                           right: 14,
                           top: 14,
