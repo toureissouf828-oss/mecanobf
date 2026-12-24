@@ -54,6 +54,10 @@ class _EcranCarteMecaniciensState
   /// paquet de cache.
   FMTCTileProvider? _fournisseurTuiles;
 
+  /// Fournisseur de tuiles qui lit les vues satellite
+  /// téléchargées (null s'il n'y en a aucune).
+  FMTCTileProvider? _fournisseurTuilesSatellite;
+
   PositionUtilisateur? _positionUtilisateur;
   List<Mecanicien> _mecaniciens = <Mecanicien>[];
 
@@ -78,9 +82,23 @@ class _EcranCarteMecaniciensState
   bool _horsLigne = false;
   Map<String, dynamic>? _atelier;
 
-  /// La vue satellite demande internet : sans réseau, on passe à OSM.
+  /// Vrai quand la vue satellite de la zone est téléchargée :
+  /// elle peut alors s'afficher même hors-ligne.
+  bool _satelliteHorsLigneDisponible = false;
+
+  /// Vrai quand on est hors-ligne, que la vue satellite est
+  /// choisie, que le plan de la ville est téléchargé mais pas la
+  /// vue satellite : le plan s'affiche alors, avec un bandeau qui
+  /// propose de télécharger la vue satellite.
+  bool _satelliteManquant = false;
+
+  /// La vue satellite s'affiche quand elle est choisie et qu'on
+  /// est en ligne, ou quand ses tuiles sont téléchargées pour la
+  /// zone (hors-ligne). Sinon, on passe au plan.
   bool get _vueSatellite =>
-      ServicePreferences.satellite && !_horsLigne && !_donneesHorsLigne;
+      ServicePreferences.satellite &&
+      ((!_horsLigne && !_donneesHorsLigne) ||
+          _satelliteHorsLigneDisponible);
 
   /// Raccourci pour traduire une chaîne dans la langue courante.
   String _t(String cle) {
@@ -114,16 +132,23 @@ class _EcranCarteMecaniciensState
   @override
   void dispose() {
     _fournisseurTuiles?.dispose();
+    _fournisseurTuilesSatellite?.dispose();
     _rechercheController.dispose();
     super.dispose();
   }
 
-  /// Construit le fournisseur de tuiles à partir des villes
-  /// téléchargées (null s'il n'y en a aucune).
+  /// Construit les fournisseurs de tuiles à partir des villes
+  /// téléchargées (null s'il n'y en a aucune) : un pour le plan,
+  /// un pour la vue satellite.
   Future<void> _chargerFournisseurTuiles() async {
     final FMTCTileProvider? ancien = _fournisseurTuiles;
+    final FMTCTileProvider? ancienSatellite =
+        _fournisseurTuilesSatellite;
+
     final FMTCTileProvider? nouveau =
         await _serviceCartesHorsLigne.fournisseurTuiles();
+    final FMTCTileProvider? nouveauSatellite =
+        await _serviceCartesHorsLigne.fournisseurTuilesSatellite();
 
     if (!mounted) {
       return;
@@ -131,9 +156,11 @@ class _EcranCarteMecaniciensState
 
     setState(() {
       _fournisseurTuiles = nouveau;
+      _fournisseurTuilesSatellite = nouveauSatellite;
     });
 
     await ancien?.dispose();
+    await ancienSatellite?.dispose();
   }
 
   /// Vérifie si la carte de la position actuelle est disponible
@@ -157,6 +184,8 @@ class _EcranCarteMecaniciensState
       if (mounted) {
         setState(() {
           _sansInternetEtSansCarte = false;
+          _satelliteHorsLigneDisponible = false;
+          _satelliteManquant = false;
         });
       }
 
@@ -169,9 +198,19 @@ class _EcranCarteMecaniciensState
       longitude: position.longitude,
     );
 
+    final String? villeSatellite =
+        await _serviceCartesHorsLigne.villeSatelliteTelechargeeProche(
+      latitude: position.latitude,
+      longitude: position.longitude,
+    );
+
     if (mounted) {
       setState(() {
         _sansInternetEtSansCarte = villeCouverte == null;
+        _satelliteHorsLigneDisponible = villeSatellite != null;
+        _satelliteManquant = villeCouverte != null &&
+            villeSatellite == null &&
+            ServicePreferences.satellite;
       });
     }
   }
@@ -731,8 +770,12 @@ class _EcranCarteMecaniciensState
                   'World_Imagery/MapServer/tile/{z}/{y}/{x}'
               : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'bf.mecanobf.app',
-          // Seules les tuiles OSM sont téléchargées pour le hors-ligne.
-          tileProvider: _vueSatellite ? null : _fournisseurTuiles,
+          // Le plan et la vue satellite sont tous les deux
+          // téléchargés pour le hors-ligne : chaque vue lit ses
+          // propres tuiles en cache, sinon internet.
+          tileProvider: _vueSatellite
+              ? _fournisseurTuilesSatellite
+              : _fournisseurTuiles,
         ),
         MarkerLayer(
           markers: _construireMarqueurs(),
@@ -866,6 +909,33 @@ class _EcranCarteMecaniciensState
                         ),
                       ],
                     ),
+                  if (_horsLigne && _satelliteManquant)
+                    MaterialBanner(
+                      elevation: 0,
+                      content: Text(
+                        _t('satellite_hors_ligne_non_telecharge'),
+                      ),
+                      leading: const Icon(
+                        Icons.wifi_off_outlined,
+                        color: CouleursMecanobf.vertForet,
+                      ),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: _ouvrirCartesHorsLigne,
+                          child: Text(
+                            _t('telecharger_carte_ville'),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _satelliteManquant = false;
+                            });
+                          },
+                          child: Text(_t('fermer')),
+                        ),
+                      ],
+                    ),
                   if (_donneesHorsLigne && _dateCache != null)
                     MaterialBanner(
                       elevation: 0,
@@ -929,7 +999,8 @@ class _EcranCarteMecaniciensState
                           child: FloatingActionButton.small(
                             heroTag: 'couche',
                             tooltip: 'Satellite / OSM',
-                            onPressed: _horsLigne || _donneesHorsLigne
+                            onPressed: (_horsLigne || _donneesHorsLigne) &&
+                                    !_satelliteHorsLigneDisponible
                                 ? null
                                 : () {
                                     setState(() {

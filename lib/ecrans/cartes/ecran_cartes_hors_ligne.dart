@@ -108,7 +108,7 @@ class _EcranCartesHorsLigneState
           (EtatVille element) => element.ville.code == ville.code,
         );
 
-        if (!etat.telechargee) {
+        if (!etat.telechargee || !etat.satelliteTelechargee) {
           _demarrerTelechargement(etat);
         }
       }
@@ -328,6 +328,25 @@ class _EcranCartesHorsLigneState
     );
   }
 
+  String _texteTailleSatellite(EtatVille etat) {
+    final String taille =
+        _service.formaterTaille(etat.tailleKoSatellite);
+
+    return _tp(
+      'taille_telechargee',
+      <String, String>{'taille': taille},
+    );
+  }
+
+  String _texteTuilesSatellite(EtatVille etat) {
+    return _tp(
+      'nombre_tuiles',
+      <String, String>{
+        'nombre': '${etat.nombreTuilesSatellite}',
+      },
+    );
+  }
+
   Widget _construireCarteVille(EtatVille etat) {
     final bool enCours =
         _villeEnCours == etat.ville.code;
@@ -379,6 +398,17 @@ class _EcranCartesHorsLigneState
                             .textTheme
                             .bodySmall,
                       ),
+                      const SizedBox(height: 3),
+                      Text(
+                        etat.satelliteTelechargee
+                            ? '${_t('satellite_telecharge')} - '
+                                '${_texteTailleSatellite(etat)} '
+                                '(${_texteTuilesSatellite(etat)})'
+                            : _t('satellite_non_telecharge'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall,
+                      ),
                     ],
                   ),
                 ),
@@ -398,7 +428,8 @@ class _EcranCartesHorsLigneState
               Text(
                 progres == null
                     ? _t('telechargement_en_cours')
-                    : '${progres.pourcentage.toStringAsFixed(0)} % - '
+                    : '${_t(progres.couche == 'satellite' ? 'telechargement_satellite' : 'telechargement_plan')} : '
+                        '${progres.pourcentage.toStringAsFixed(0)} % - '
                         '${_tp(
                       'progression_telechargement',
                       <String, String>{
