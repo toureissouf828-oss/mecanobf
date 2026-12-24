@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'donnees/modeles/profil.dart';
 import 'donnees/services/service_authentification.dart';
+import 'donnees/services/service_preferences.dart';
 import 'ecrans/accueil/ecran_accueil.dart';
 import 'ecrans/authentification/ecran_connexion.dart';
 import 'localisation/service_langue.dart';
@@ -67,7 +68,11 @@ class ApplicationMecanoBF extends StatelessWidget {
         String langue,
         Widget? enfant,
       ) {
-        return MaterialApp(
+        return ValueListenableBuilder<ThemeMode>(
+          valueListenable: ServicePreferences.theme,
+          builder: (context, mode, _) => MaterialApp(
+          themeMode: mode,
+          darkTheme: _themeSombre,
           title: 'MécanoBF',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
@@ -354,11 +359,30 @@ class ApplicationMecanoBF extends StatelessWidget {
           home: configurationValide
               ? const EcranAuthentification()
               : const EcranConfigurationManquante(),
-        );
+        ));
       },
     );
   }
 }
+
+/// Thème sombre : fond ardoise, accent lime.
+final ThemeData _themeSombre = ThemeData(
+  useMaterial3: true,
+  colorScheme: const ColorScheme.dark(
+    primary: _vertLime,
+    onPrimary: _vertForet,
+    secondary: _vertLime,
+    onSecondary: _vertForet,
+    surface: Color(0xFF1E2A32),
+    onSurface: Color(0xFFEDF1F3),
+    outline: Color(0xFF4A5A64),
+  ),
+  scaffoldBackgroundColor: const Color(0xFF121B21),
+  appBarTheme: const AppBarTheme(
+    backgroundColor: _vertForet,
+    foregroundColor: _blancCasse,
+  ),
+);
 
 class EcranAuthentification extends StatefulWidget {
   const EcranAuthentification({super.key});

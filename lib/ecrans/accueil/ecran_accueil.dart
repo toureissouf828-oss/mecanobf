@@ -6,7 +6,7 @@ import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';
 import '../mecaniciens/ecran_carte_mecaniciens.dart';
 import '../mecaniciens/ecran_espace_mecanicien.dart';
-import '../parametres/ecran_choix_langue.dart';
+import '../parametres/ecran_parametres.dart';
 
 class EcranAccueil extends StatelessWidget {
   const EcranAccueil({
@@ -55,11 +55,11 @@ class EcranAccueil extends StatelessWidget {
     }
   }
 
-  Future<void> _ouvrirChoixLangue(BuildContext context) async {
+  Future<void> _ouvrirParametres(BuildContext context) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) {
-          return const EcranChoixLangue();
+          return const EcranParametres();
         },
       ),
     );
@@ -79,11 +79,11 @@ class EcranAccueil extends StatelessWidget {
         ),
         actions: <Widget>[
           IconButton(
-            tooltip: _t('langue'),
+            tooltip: _t('parametres'),
             onPressed: () {
-              _ouvrirChoixLangue(context);
+              _ouvrirParametres(context);
             },
-            icon: const Icon(Icons.language),
+            icon: const Icon(Icons.settings),
           ),
           IconButton(
             tooltip: _t('se_deconnecter'),

@@ -20,6 +20,8 @@ class ConstantesApplication {
     'moto',
     'voiture',
     'camion',
+    'collage_chaud',
+    'lavage',
   ];
 
   /// Position initiale approximative de Ouagadougou.
@@ -38,14 +40,16 @@ class ConstantesApplication {
   // ============================================================
   //
   // Prix mensuels en FCFA, selon la spécialité. Un mécanicien
-  // peut avoir une, deux ou trois spécialités : il paie le prix
+  // peut avoir une à cinq spécialités : il paie le prix
   // de sa spécialité la plus chère.
+  // - lavage seul : 450 FCFA par mois ;
+  // - collage à chaud seul : 1 750 FCFA par mois ;
   // - moto seule : 2 000 FCFA par mois ;
   // - moto + voiture : 4 500 FCFA par mois ;
   // - avec camion (gros calibre) : 6 500 FCFA par mois.
-  // Ces trois valeurs sont des prix de départ, à confirmer par
-  // l'administrateur. Les mêmes montants sont utilisés dans la
-  // migration 005 (essai gratuit et prix de l'abonnement).
+  // Ces valeurs sont des prix de départ, à confirmer par
+  // l'administrateur. Les mêmes montants sont utilisés dans les
+  // migrations 005 et 008 (essai gratuit et prix de l'abonnement).
   // Le paiement se fait par Mobile Money (Orange Money / Moov
   // Money) avec validation manuelle par l'administrateur. Il n'y
   // a pas d'intégration automatique à l'API Orange Money dans
@@ -59,6 +63,13 @@ class ConstantesApplication {
 
   /// Prix mensuel en FCFA pour un mécanicien camion (gros calibre).
   static const int prixMensuelCamionFcfa = 6500;
+
+  /// Prix mensuel en FCFA pour le collage à chaud (pneus voiture
+  /// et moto).
+  static const int prixMensuelCollageChaudFcfa = 1750;
+
+  /// Prix mensuel en FCFA pour le lavage.
+  static const int prixMensuelLavageFcfa = 450;
 
   /// Durée de l'essai gratuit pour un nouveau mécanicien, en mois.
   static const int dureeEssaiGratuitMois = 2;
@@ -80,6 +91,16 @@ class ConstantesApplication {
       return prixMensuelVoitureFcfa;
     }
 
-    return prixMensuelMotoFcfa;
+    if (specialites.contains('moto')) {
+      return prixMensuelMotoFcfa;
+    }
+
+    if (specialites.contains('collage_chaud')) {
+      return prixMensuelCollageChaudFcfa;
+    }
+
+    // Lavage seul (450 FCFA), ou liste vide / inconnue : le prix
+    // le plus bas, jamais plus que la spécialité la plus chère.
+    return prixMensuelLavageFcfa;
   }
 }

@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../modeles/mecanicien.dart';
@@ -40,17 +43,32 @@ class ServiceAuthentification {
       return null;
     }
 
-    final Map<String, dynamic>? resultat = await _client
-        .from('profils')
-        .select()
-        .eq('id', utilisateur.id)
-        .maybeSingle();
+    // Le profil est gardé sur l'appareil pour ouvrir l'application
+    // sans réseau.
+    final p = await SharedPreferences.getInstance();
+    final String cle = 'profil_${utilisateur.id}';
 
-    if (resultat == null) {
-      return null;
+    try {
+      final Map<String, dynamic>? resultat = await _client
+          .from('profils')
+          .select()
+          .eq('id', utilisateur.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
+
+      if (resultat == null) {
+        return null;
+      }
+
+      await p.setString(cle, jsonEncode(resultat));
+      return Profil.depuisMap(resultat);
+    } catch (_) {
+      final String? garde = p.getString(cle);
+      if (garde == null) {
+        rethrow;
+      }
+      return Profil.depuisMap(jsonDecode(garde) as Map<String, dynamic>);
     }
-
-    return Profil.depuisMap(resultat);
   }
 
   /// Connecte un utilisateur avec son adresse e-mail et son mot de passe.

@@ -64,8 +64,8 @@ class _EcranAbonnementState extends State<EcranAbonnement> {
   }
 
   /// Prix mensuel selon les spécialités du mécanicien : celui de
-  /// sa spécialité la plus chère (moto 2 000, voiture 4 500,
-  /// camion 6 500 FCFA).
+  /// sa spécialité la plus chère (camion 6 500, voiture 4 500,
+  /// moto 2 000, collage à chaud 1 750, lavage 450 FCFA).
   int get _prixMensuel {
     return ConstantesApplication.prixMensuelPourSpecialites(
       widget.mecanicien.specialites,

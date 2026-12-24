@@ -1184,6 +1184,14 @@ class _EcranModifierProfilMecanicienState
                 valeur: 'camion',
                 libelle: _t('specialite_camion'),
               ),
+              _construireSpecialite(
+                valeur: 'collage_chaud',
+                libelle: _t('specialite_collage_chaud'),
+              ),
+              _construireSpecialite(
+                valeur: 'lavage',
+                libelle: _t('specialite_lavage'),
+              ),
               const SizedBox(height: 12),
               Text(
                 _t('disponibilite'),

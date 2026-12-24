@@ -179,6 +179,8 @@ class Traductions {
     'specialite_moto': 'Moto',
     'specialite_voiture': 'Voiture',
     'specialite_camion': 'Camion',
+    'specialite_collage_chaud': 'Collage à chaud',
+    'specialite_lavage': 'Lavage',
     'horaires_habituels': 'Horaires habituels',
     'horaires': 'Horaires',
     'horaires_ouverture': 'Horaires d’ouverture',
@@ -223,6 +225,11 @@ class Traductions {
     'langue_dioula': 'Dioula',
     'langue_moore': 'Mooré',
     'choisir_langue': 'Choisir la langue',
+    'parametres': 'Paramètres',
+    'theme': 'Thème',
+    'theme_clair': 'Clair',
+    'theme_sombre': 'Sombre',
+    'theme_systeme': 'Système',
     'erreur_sauvegarde_langue':
         'La langue a été changée sur ce téléphone, mais elle n’a '
         'pas pu être enregistrée sur votre compte.',
@@ -596,6 +603,8 @@ class Traductions {
     'specialite_moto': 'Moto',
     'specialite_voiture': 'Mobili',
     'specialite_camion': 'Kamiyɔn',
+    'specialite_collage_chaud': 'Collage à chaud',
+    'specialite_lavage': 'Lavage',
     'horaires_habituels': 'Baara waatiw',
     'horaires': 'Waatiw',
     'horaires_ouverture': 'Dawuli waatiw',
@@ -638,6 +647,11 @@ class Traductions {
     'langue_dioula': 'Julakan',
     'langue_moore': 'Mòoré',
     'choisir_langue': 'Kan sugandi',
+    'parametres': 'Paramètres',
+    'theme': 'Thème',
+    'theme_clair': 'Clair',
+    'theme_sombre': 'Sombre',
+    'theme_systeme': 'Système',
     'erreur_sauvegarde_langue':
         'Kan yɛlɛmana telefɔn in na, nka a ma se ka mara '
         'i ka konto kan.',
@@ -995,6 +1009,8 @@ class Traductions {
     'specialite_moto': 'Moto',
     'specialite_voiture': 'Looto',
     'specialite_camion': 'Kamiyõ',
+    'specialite_collage_chaud': 'Collage à chaud',
+    'specialite_lavage': 'Lavage',
     'horaires_habituels': 'Tʋʋm waakat',
     'horaires': 'Waakat',
     'horaires_ouverture': 'Yaood waakat',
@@ -1036,6 +1052,11 @@ class Traductions {
     'langue_dioula': 'Julakan',
     'langue_moore': 'Mòoré',
     'choisir_langue': 'Langue sẽk',
+    'parametres': 'Paramètres',
+    'theme': 'Thème',
+    'theme_clair': 'Clair',
+    'theme_sombre': 'Sombre',
+    'theme_systeme': 'Système',
     'erreur_sauvegarde_langue':
         'Langue yɛlɛmana telefõ in na, nka a zãg ma tõe ye '
         'i ka konto pʋgẽ.',
