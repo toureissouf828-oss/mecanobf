@@ -6,7 +6,9 @@ import '../../configuration/theme_mecanobf.dart';
 import '../../donnees/modeles/mecanicien.dart';
 import '../../donnees/modeles/profil.dart';
 import '../../donnees/services/service_authentification.dart';
+import '../../donnees/services/service_geolocalisation.dart';
 import '../../donnees/services/service_mecaniciens.dart';
+import '../../donnees/services/service_preferences.dart';
 import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';
 import '../cartes/ecran_cartes_hors_ligne.dart';
@@ -94,6 +96,69 @@ class _EcranInscriptionState extends State<EcranInscription> {
       ServiceLangue.instance.langue,
       cle,
       valeurs,
+    );
+  }
+
+  PositionUtilisateur? _position;
+
+  @override
+  void initState() {
+    super.initState();
+    _reprendreAtelier();
+  }
+
+  Future<void> _reprendreAtelier() async {
+    final a = await ServicePreferences.atelierEnAttente();
+    if (a == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _typeCompte = TypeCompte.mecanicien;
+      _nomGarageController.text = a['nom'] as String;
+      _adresseController.text = a['adresse'] as String;
+      _telephoneController.text = a['telephone'] as String;
+      _specialitesSelectionnees
+          .addAll((a['specialites'] as List).cast<String>());
+      _position = PositionUtilisateur(
+        latitude: a['latitude'] as double,
+        longitude: a['longitude'] as double,
+        precisionMetres: 0,
+      );
+    });
+  }
+
+  /// Le GPS fonctionne sans internet.
+  Future<void> _capturerAtelier() async {
+    try {
+      final p = await ServiceGeolocalisation().obtenirPositionActuelle();
+      if (mounted) {
+        setState(() => _position = p);
+      }
+    } catch (erreur) {
+      _afficherErreur('$erreur');
+    }
+  }
+
+  Future<void> _garderHorsLigne() async {
+    final p = _position;
+    if (_typeCompte != TypeCompte.mecanicien || p == null) {
+      _afficherErreur(
+        'Pas de réseau. Mécanicien : enregistrez d’abord la position '
+        'de votre atelier.',
+      );
+      return;
+    }
+    await ServicePreferences.garderAtelier(<String, dynamic>{
+      'nom': _nomGarageController.text.trim(),
+      'adresse': _adresseController.text.trim(),
+      'telephone': _telephoneController.text.trim(),
+      'specialites': _specialitesSelectionnees.toList(),
+      'latitude': p.latitude,
+      'longitude': p.longitude,
+    });
+    _afficherErreur(
+      'Pas de réseau : atelier gardé sur ce téléphone. Revenez ici avec '
+      'internet pour créer le compte.',
     );
   }
 
@@ -273,6 +338,9 @@ class _EcranInscriptionState extends State<EcranInscription> {
         estDisponible: _estDisponible,
       );
 
+      // La position sera tout de même confirmée après vérification.
+      await ServicePreferences.garderAtelier(null);
+
       if (!mounted) {
         return;
       }
@@ -320,6 +388,8 @@ class _EcranInscriptionState extends State<EcranInscription> {
       }
 
       Navigator.of(context).pop();
+    } on AuthRetryableFetchException {
+      await _garderHorsLigne();
     } on AuthException catch (erreur) {
       _afficherErreur(erreur.message);
     } on PostgrestException catch (erreur) {
@@ -532,6 +602,17 @@ class _EcranInscriptionState extends State<EcranInscription> {
 
             return null;
           },
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _capturerAtelier,
+          icon: const Icon(Icons.my_location),
+          label: Text(
+            _position == null
+                ? 'Enregistrer la position de l’atelier'
+                : '${_position!.latitude.toStringAsFixed(5)}, '
+                    '${_position!.longitude.toStringAsFixed(5)}',
+          ),
         ),
         const SizedBox(height: 20),
         Container(

@@ -11,6 +11,7 @@ import '../../donnees/services/service_cache_mecaniciens.dart';
 import '../../donnees/services/service_cartes_hors_ligne.dart';
 import '../../donnees/services/service_geolocalisation.dart';
 import '../../donnees/services/service_mecaniciens.dart';
+import '../../donnees/services/service_preferences.dart';
 import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';
 import '../cartes/ecran_cartes_hors_ligne.dart';
@@ -74,6 +75,13 @@ class _EcranCarteMecaniciensState
   /// Date de la dernière mise à jour des mécaniciens gardés.
   DateTime? _dateCache;
 
+  bool _horsLigne = false;
+  Map<String, dynamic>? _atelier;
+
+  /// La vue satellite demande internet : sans réseau, on passe à OSM.
+  bool get _vueSatellite =>
+      ServicePreferences.satellite && !_horsLigne && !_donneesHorsLigne;
+
   /// Raccourci pour traduire une chaîne dans la langue courante.
   String _t(String cle) {
     return Traductions.texte(
@@ -95,6 +103,11 @@ class _EcranCarteMecaniciensState
   void initState() {
     super.initState();
     _chargerFournisseurTuiles();
+    ServicePreferences.atelierEnAttente().then((a) {
+      if (mounted) {
+        setState(() => _atelier = a);
+      }
+    });
     _chargerPositionEtMecaniciens();
   }
 
@@ -135,6 +148,10 @@ class _EcranCarteMecaniciensState
 
     final bool enLigne =
         await _serviceCartesHorsLigne.aInternet();
+
+    if (mounted) {
+      setState(() => _horsLigne = !enLigne);
+    }
 
     if (enLigne) {
       if (mounted) {
@@ -538,6 +555,22 @@ class _EcranCarteMecaniciensState
       );
     }
 
+    final a = _atelier;
+    if (a != null) {
+      marqueurs.add(
+        Marker(
+          point: LatLng(a['latitude'] as double, a['longitude'] as double),
+          width: 50,
+          height: 50,
+          child: const Icon(
+            Icons.location_on,
+            size: 44,
+            color: CouleursMecanobf.ambre,
+          ),
+        ),
+      );
+    }
+
     return marqueurs;
   }
 
@@ -674,14 +707,14 @@ class _EcranCarteMecaniciensState
       ),
       children: <Widget>[
         TileLayer(
-          urlTemplate:
-              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          key: ValueKey<bool>(_vueSatellite),
+          urlTemplate: _vueSatellite
+              ? 'https://server.arcgisonline.com/ArcGIS/rest/services/'
+                  'World_Imagery/MapServer/tile/{z}/{y}/{x}'
+              : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'bf.mecanobf.app',
-          // Avec le fournisseur de tuiles, la carte s'affiche
-          // hors-ligne quand la ville est téléchargée. Sans lui
-          // (aucune ville téléchargée, ou sur le web), les tuiles
-          // sont chargées en ligne comme avant.
-          tileProvider: _fournisseurTuiles,
+          // Seules les tuiles OSM sont téléchargées pour le hors-ligne.
+          tileProvider: _vueSatellite ? null : _fournisseurTuiles,
         ),
         MarkerLayer(
           markers: _construireMarqueurs(),
@@ -689,7 +722,9 @@ class _EcranCarteMecaniciensState
         RichAttributionWidget(
           attributions: <SourceAttribution>[
             TextSourceAttribution(
-              'OpenStreetMap contributors',
+              _vueSatellite
+                  ? 'Esri, Maxar, Earthstar Geographics'
+                  : 'OpenStreetMap contributors',
             ),
           ],
         ),
@@ -746,6 +781,16 @@ class _EcranCarteMecaniciensState
       appBar: AppBar(
         title: Text(_t('mecaniciens_proches')),
         actions: <Widget>[
+          PopupMenuButton<ThemeMode>(
+            icon: const Icon(Icons.brightness_6),
+            initialValue: ServicePreferences.theme.value,
+            onSelected: ServicePreferences.definirTheme,
+            itemBuilder: (_) => const <PopupMenuEntry<ThemeMode>>[
+              PopupMenuItem(value: ThemeMode.light, child: Text('Clair')),
+              PopupMenuItem(value: ThemeMode.dark, child: Text('Sombre')),
+              PopupMenuItem(value: ThemeMode.system, child: Text('Système')),
+            ],
+          ),
           IconButton(
             tooltip: _t('cartes_hors_ligne'),
             onPressed: _ouvrirCartesHorsLigne,
@@ -769,7 +814,6 @@ class _EcranCarteMecaniciensState
                 children: <Widget>[
                   if (_erreur != null)
                     MaterialBanner(
-                      backgroundColor: Colors.white,
                       elevation: 0,
                       content: Text(_erreur!),
                       leading: const Icon(
@@ -789,7 +833,6 @@ class _EcranCarteMecaniciensState
                     ),
                   if (_sansInternetEtSansCarte)
                     MaterialBanner(
-                      backgroundColor: Colors.white,
                       elevation: 0,
                       content: Text(
                         _t('carte_ville_non_telechargee'),
@@ -817,7 +860,6 @@ class _EcranCarteMecaniciensState
                     ),
                   if (_donneesHorsLigne && _dateCache != null)
                     MaterialBanner(
-                      backgroundColor: Colors.white,
                       elevation: 0,
                       content: Text(
                         _tp(
@@ -846,12 +888,51 @@ class _EcranCarteMecaniciensState
                         ),
                       ],
                     ),
+                  if (_horsLigne)
+                    const ListTile(
+                      dense: true,
+                      leading: Icon(Icons.wifi_off),
+                      title: Text(
+                        'Hors-ligne : les ateliers enregistrés restent '
+                        'accessibles.',
+                      ),
+                    ),
+                  if (_atelier != null)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.schedule,
+                        color: CouleursMecanobf.ambre,
+                      ),
+                      title: Text(_atelier!['nom'] as String),
+                      subtitle: const Text(
+                        'En attente : visible sur ce téléphone seulement',
+                      ),
+                    ),
                   _construireBarreRecherche(),
                   SizedBox(
                     height: hauteurCarte,
                     child: Stack(
                       children: <Widget>[
                         _construireCarte(),
+                        Positioned(
+                          right: 14,
+                          top: 14,
+                          child: FloatingActionButton.small(
+                            heroTag: 'couche',
+                            tooltip: 'Satellite / OSM',
+                            onPressed: _horsLigne || _donneesHorsLigne
+                                ? null
+                                : () {
+                                    setState(() {
+                                      ServicePreferences.definirSatellite(
+                                        !ServicePreferences.satellite,
+                                      );
+                                    });
+                                  },
+                            child: const Icon(Icons.layers),
+                          ),
+                        ),
                         Positioned(
                           right: 14,
                           bottom: 14,
@@ -1018,7 +1099,7 @@ class _CarteMecanicien extends StatelessWidget {
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: disponible
-                                ? CouleursMecanobf.vertForet
+                                ? Theme.of(context).colorScheme.primary
                                 : CouleursMecanobf.rougeBrique,
                           ),
                         ),
@@ -1047,10 +1128,10 @@ class _CarteMecanicien extends StatelessWidget {
                   if (mecanicien.distanceKm != null)
                     Text(
                       '${mecanicien.distanceKm!.toStringAsFixed(1)} km',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: CouleursMecanobf.vertForet,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   const Icon(

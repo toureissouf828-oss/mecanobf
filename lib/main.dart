@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'configuration/configuration_supabase.dart';
+import 'donnees/services/service_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,8 @@ Future<void> main() async {
       // cartes hors-ligne, avec la carte en ligne.
     }
   }
+
+  await ServicePreferences.charger();
 
   if (!ConfigurationSupabase.estConfiguree) {
     runApp(
