@@ -354,6 +354,13 @@ class Traductions {
     'hors_ligne_non_disponible_web':
         'Les cartes hors-ligne ne sont pas disponibles sur le web.',
     'progression_telechargement': '{actuel} / {total} tuiles',
+    'satellite_telecharge': 'Vue satellite téléchargée',
+    'satellite_non_telecharge': 'Vue satellite non téléchargée',
+    'satellite_hors_ligne_non_telecharge':
+        'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
+    'telechargement_plan': 'Plan',
+    'telechargement_satellite': 'Vue satellite',
+    'carte_plein_ecran': 'Carte plein écran',
 
     // Abonnements (étape 8).
     'abonnement': 'Abonnement',
@@ -770,6 +777,13 @@ class Traductions {
         'Karti min tɛ ɛntɛrinɛti kan, o tɛ sɔrɔ ɛntɛrinɛti kan.',
     'progression_telechargement':
         '{actuel} / {total} karti dɔgɔninw',
+    'satellite_telecharge': 'Vue satellite téléchargée',
+    'satellite_non_telecharge': 'Vue satellite non téléchargée',
+    'satellite_hors_ligne_non_telecharge':
+        'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
+    'telechargement_plan': 'Plan',
+    'telechargement_satellite': 'Vue satellite',
+    'carte_plein_ecran': 'Carte plein écran',
 
     // Abonnmanw (sɛbɛn 8).
     'abonnement': 'Abonnman',
@@ -1175,6 +1189,13 @@ class Traductions {
     'hors_ligne_non_disponible_web':
         'Karte nina internet kãab pʋgẽ pa be internet zugu.',
     'progression_telechargement': '{actuel} / {total} karte biisi',
+    'satellite_telecharge': 'Vue satellite téléchargée',
+    'satellite_non_telecharge': 'Vue satellite non téléchargée',
+    'satellite_hors_ligne_non_telecharge':
+        'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
+    'telechargement_plan': 'Plan',
+    'telechargement_satellite': 'Vue satellite',
+    'carte_plein_ecran': 'Carte plein écran',
 
     // Abonnma (stap 8).
     'abonnement': 'Abonnma',

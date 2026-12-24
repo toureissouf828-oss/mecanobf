@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -15,6 +17,7 @@ import '../../donnees/services/service_preferences.dart';
 import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';
 import '../cartes/ecran_cartes_hors_ligne.dart';
+import 'ecran_carte_plein_ecran.dart';
 import 'ecran_fiche_mecanicien.dart';
 
 class EcranCarteMecaniciens extends StatefulWidget {
@@ -54,6 +57,10 @@ class _EcranCarteMecaniciensState
   /// paquet de cache.
   FMTCTileProvider? _fournisseurTuiles;
 
+  /// Fournisseur de tuiles qui lit les vues satellite
+  /// téléchargées (null s'il n'y en a aucune).
+  FMTCTileProvider? _fournisseurTuilesSatellite;
+
   PositionUtilisateur? _positionUtilisateur;
   List<Mecanicien> _mecaniciens = <Mecanicien>[];
 
@@ -78,9 +85,23 @@ class _EcranCarteMecaniciensState
   bool _horsLigne = false;
   Map<String, dynamic>? _atelier;
 
-  /// La vue satellite demande internet : sans réseau, on passe à OSM.
+  /// Vrai quand la vue satellite de la zone est téléchargée :
+  /// elle peut alors s'afficher même hors-ligne.
+  bool _satelliteHorsLigneDisponible = false;
+
+  /// Vrai quand on est hors-ligne, que la vue satellite est
+  /// choisie, que le plan de la ville est téléchargé mais pas la
+  /// vue satellite : le plan s'affiche alors, avec un bandeau qui
+  /// propose de télécharger la vue satellite.
+  bool _satelliteManquant = false;
+
+  /// La vue satellite s'affiche quand elle est choisie et qu'on
+  /// est en ligne, ou quand ses tuiles sont téléchargées pour la
+  /// zone (hors-ligne). Sinon, on passe au plan.
   bool get _vueSatellite =>
-      ServicePreferences.satellite && !_horsLigne && !_donneesHorsLigne;
+      ServicePreferences.satellite &&
+      ((!_horsLigne && !_donneesHorsLigne) ||
+          _satelliteHorsLigneDisponible);
 
   /// Raccourci pour traduire une chaîne dans la langue courante.
   String _t(String cle) {
@@ -111,19 +132,49 @@ class _EcranCarteMecaniciensState
     _chargerPositionEtMecaniciens();
   }
 
+  /// Minuteur de l'appui long sur la carte (≈ 1,5 s) qui ouvre
+  /// la carte en plein écran.
+  Timer? _minuteurAppuiLong;
+
+  /// Position du doigt au début de l'appui long (pour annuler
+  /// si le doigt glisse).
+  Offset? _positionAppuiLong;
+
+  /// Moment du dernier appui long déclenché : un appui sur un
+  /// marqueur juste après ne doit pas ouvrir sa fiche.
+  DateTime? _dernierAppuiLong;
+
+  /// Durée de maintien du doigt pour ouvrir le plein écran :
+  /// un appui long léger, comme celui des téléphones (ni le
+  /// déclenchement très court, ni deux secondes).
+  static const Duration _dureeAppuiLongPleinEcran =
+      Duration(milliseconds: 1500);
+
+  /// Distance maximale du glissement du doigt pendant l'appui
+  /// long (au-delà, c'est un déplacement de la carte).
+  static const double _toleranceAppuiLong = 12;
+
   @override
   void dispose() {
+    _minuteurAppuiLong?.cancel();
     _fournisseurTuiles?.dispose();
+    _fournisseurTuilesSatellite?.dispose();
     _rechercheController.dispose();
     super.dispose();
   }
 
-  /// Construit le fournisseur de tuiles à partir des villes
-  /// téléchargées (null s'il n'y en a aucune).
+  /// Construit les fournisseurs de tuiles à partir des villes
+  /// téléchargées (null s'il n'y en a aucune) : un pour le plan,
+  /// un pour la vue satellite.
   Future<void> _chargerFournisseurTuiles() async {
     final FMTCTileProvider? ancien = _fournisseurTuiles;
+    final FMTCTileProvider? ancienSatellite =
+        _fournisseurTuilesSatellite;
+
     final FMTCTileProvider? nouveau =
         await _serviceCartesHorsLigne.fournisseurTuiles();
+    final FMTCTileProvider? nouveauSatellite =
+        await _serviceCartesHorsLigne.fournisseurTuilesSatellite();
 
     if (!mounted) {
       return;
@@ -131,9 +182,11 @@ class _EcranCarteMecaniciensState
 
     setState(() {
       _fournisseurTuiles = nouveau;
+      _fournisseurTuilesSatellite = nouveauSatellite;
     });
 
     await ancien?.dispose();
+    await ancienSatellite?.dispose();
   }
 
   /// Vérifie si la carte de la position actuelle est disponible
@@ -157,6 +210,8 @@ class _EcranCarteMecaniciensState
       if (mounted) {
         setState(() {
           _sansInternetEtSansCarte = false;
+          _satelliteHorsLigneDisponible = false;
+          _satelliteManquant = false;
         });
       }
 
@@ -169,9 +224,19 @@ class _EcranCarteMecaniciensState
       longitude: position.longitude,
     );
 
+    final String? villeSatellite =
+        await _serviceCartesHorsLigne.villeSatelliteTelechargeeProche(
+      latitude: position.latitude,
+      longitude: position.longitude,
+    );
+
     if (mounted) {
       setState(() {
         _sansInternetEtSansCarte = villeCouverte == null;
+        _satelliteHorsLigneDisponible = villeSatellite != null;
+        _satelliteManquant = villeCouverte != null &&
+            villeSatellite == null &&
+            ServicePreferences.satellite;
       });
     }
   }
@@ -397,7 +462,77 @@ class _EcranCarteMecaniciensState
     );
   }
 
+  /// Le doigt se pose sur la carte : on lance le minuteur de
+  /// l'appui long (≈ 1,5 s) qui ouvrira le plein écran.
+  void _demarrerMinuteurAppuiLong(PointerDownEvent evenement) {
+    _minuteurAppuiLong?.cancel();
+    _positionAppuiLong = evenement.position;
+    _minuteurAppuiLong =
+        Timer(_dureeAppuiLongPleinEcran, _ouvrirCartePleinEcran);
+  }
+
+  /// Le doigt glisse sur la carte : si le glissement dépasse la
+  /// tolérance, ce n'est plus un appui long, on annule.
+  void _surveillerAppuiLong(PointerMoveEvent evenement) {
+    final Offset? depart = _positionAppuiLong;
+
+    if (depart == null) {
+      return;
+    }
+
+    if ((evenement.position - depart).distance >
+        _toleranceAppuiLong) {
+      _annulerMinuteurAppuiLong();
+    }
+  }
+
+  /// Le doigt se lève ou le geste est annulé : on annule
+  /// l'appui long.
+  void _annulerMinuteurAppuiLong() {
+    _minuteurAppuiLong?.cancel();
+    _minuteurAppuiLong = null;
+    _positionAppuiLong = null;
+  }
+
+  /// Ouvre la carte en plein écran, avec le même centre, le
+  /// même zoom, les mêmes marqueurs et le même mode (satellite
+  /// ou plan) que la carte actuelle.
+  void _ouvrirCartePleinEcran() {
+    _annulerMinuteurAppuiLong();
+    _dernierAppuiLong = DateTime.now();
+
+    final LatLng centre = _mapController.camera.center;
+    final double zoom = _mapController.camera.zoom;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) {
+          return EcranCartePleinEcran(
+            centre: centre,
+            zoom: zoom,
+            satellite: _vueSatellite,
+            fournisseurTuiles: _vueSatellite
+                ? _fournisseurTuilesSatellite
+                : _fournisseurTuiles,
+            mecaniciens: _mecaniciens,
+            positionUtilisateur: _positionUtilisateur,
+            atelier: _atelier,
+          );
+        },
+      ),
+    );
+  }
+
   void _ouvrirFiche(Mecanicien mecanicien) {
+    // Un appui sur un marqueur juste après un appui long qui a
+    // ouvert le plein écran ne doit pas ouvrir la fiche.
+    final DateTime? dernierAppuiLong = _dernierAppuiLong;
+
+    if (dernierAppuiLong != null &&
+        DateTime.now().difference(dernierAppuiLong).inSeconds < 2) {
+      return;
+    }
+
     final PositionUtilisateur? position =
         _positionUtilisateur;
 
@@ -731,8 +866,12 @@ class _EcranCarteMecaniciensState
                   'World_Imagery/MapServer/tile/{z}/{y}/{x}'
               : 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'bf.mecanobf.app',
-          // Seules les tuiles OSM sont téléchargées pour le hors-ligne.
-          tileProvider: _vueSatellite ? null : _fournisseurTuiles,
+          // Le plan et la vue satellite sont tous les deux
+          // téléchargés pour le hors-ligne : chaque vue lit ses
+          // propres tuiles en cache, sinon internet.
+          tileProvider: _vueSatellite
+              ? _fournisseurTuilesSatellite
+              : _fournisseurTuiles,
         ),
         MarkerLayer(
           markers: _construireMarqueurs(),
@@ -866,6 +1005,33 @@ class _EcranCarteMecaniciensState
                         ),
                       ],
                     ),
+                  if (_horsLigne && _satelliteManquant)
+                    MaterialBanner(
+                      elevation: 0,
+                      content: Text(
+                        _t('satellite_hors_ligne_non_telecharge'),
+                      ),
+                      leading: const Icon(
+                        Icons.wifi_off_outlined,
+                        color: CouleursMecanobf.vertForet,
+                      ),
+                      actions: <Widget>[
+                        TextButton(
+                          onPressed: _ouvrirCartesHorsLigne,
+                          child: Text(
+                            _t('telecharger_carte_ville'),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _satelliteManquant = false;
+                            });
+                          },
+                          child: Text(_t('fermer')),
+                        ),
+                      ],
+                    ),
                   if (_donneesHorsLigne && _dateCache != null)
                     MaterialBanner(
                       elevation: 0,
@@ -922,14 +1088,24 @@ class _EcranCarteMecaniciensState
                     height: hauteurCarte,
                     child: Stack(
                       children: <Widget>[
-                        _construireCarte(),
+                        Listener(
+                          onPointerDown:
+                              _demarrerMinuteurAppuiLong,
+                          onPointerMove: _surveillerAppuiLong,
+                          onPointerUp: (_) =>
+                              _annulerMinuteurAppuiLong(),
+                          onPointerCancel: (_) =>
+                              _annulerMinuteurAppuiLong(),
+                          child: _construireCarte(),
+                        ),
                         Positioned(
                           right: 14,
                           top: 14,
                           child: FloatingActionButton.small(
                             heroTag: 'couche',
                             tooltip: 'Satellite / OSM',
-                            onPressed: _horsLigne || _donneesHorsLigne
+                            onPressed: (_horsLigne || _donneesHorsLigne) &&
+                                    !_satelliteHorsLigneDisponible
                                 ? null
                                 : () {
                                     setState(() {
