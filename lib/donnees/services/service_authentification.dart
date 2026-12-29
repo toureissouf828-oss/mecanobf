@@ -64,10 +64,34 @@ class ServiceAuthentification {
       return Profil.depuisMap(resultat);
     } catch (_) {
       final String? garde = p.getString(cle);
-      if (garde == null) {
-        rethrow;
+      if (garde != null) {
+        return Profil.depuisMap(
+          jsonDecode(garde) as Map<String, dynamic>,
+        );
       }
-      return Profil.depuisMap(jsonDecode(garde) as Map<String, dynamic>);
+
+      // Dernier repli hors-ligne : métadonnées déjà présentes dans la
+      // session locale Supabase (jamais de blocage sur erreur réseau).
+      final Map<String, dynamic>? meta =
+          utilisateur.userMetadata;
+      if (meta != null && meta.isNotEmpty) {
+        final DateTime maintenant = DateTime.now().toUtc();
+        return Profil(
+          id: utilisateur.id,
+          email: utilisateur.email,
+          nomComplet: meta['nom_complet'] as String? ?? '',
+          telephone: meta['telephone'] as String?,
+          typeCompte: TypeCompte.depuisTexte(
+            meta['type_compte'] as String? ?? 'client',
+          ),
+          langue: meta['langue'] as String? ?? 'fr',
+          villePrincipale: meta['ville_principale'] as String?,
+          createdAt: maintenant,
+          updatedAt: maintenant,
+        );
+      }
+
+      rethrow;
     }
   }
 

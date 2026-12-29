@@ -96,7 +96,7 @@ class EcranAccueil extends StatelessWidget {
       ),
       body: estMecanicien
           ? const EcranEspaceMecanicien()
-          : const EcranCarteMecaniciens(),
+          : EcranCarteMecaniciens(profil: profil),
     );
   }
 }

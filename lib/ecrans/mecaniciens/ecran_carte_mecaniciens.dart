@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import '../../configuration/constantes.dart';
 import '../../configuration/theme_mecanobf.dart';
 import '../../donnees/modeles/mecanicien.dart';
+import '../../donnees/modeles/profil.dart';
 import '../../donnees/services/service_cache_mecaniciens.dart';
 import '../../donnees/services/service_cartes_hors_ligne.dart';
 import '../../donnees/services/service_geolocalisation.dart';
@@ -22,8 +23,13 @@ import 'ecran_fiche_mecanicien.dart';
 
 class EcranCarteMecaniciens extends StatefulWidget {
   const EcranCarteMecaniciens({
+    this.profil,
     super.key,
   });
+
+  /// Profil de l'utilisateur connecté (sert notamment de ville de
+  /// repli si le GPS est refusé ou indisponible).
+  final Profil? profil;
 
   @override
   State<EcranCarteMecaniciens> createState() =>
@@ -281,11 +287,15 @@ class _EcranCarteMecaniciensState
         return;
       }
 
+      final VilleTelechargeable villeRepli = _trouverVilleRepli();
+
       setState(() {
-        _erreur = _messageGeolocalisation(erreur);
-        _positionUtilisateur = const PositionUtilisateur(
-          latitude: ConstantesApplication.latitudeOuagadougou,
-          longitude: ConstantesApplication.longitudeOuagadougou,
+        _erreur =
+            '${_messageGeolocalisation(erreur)} '
+            '${_tp('position_inconnue_ville', <String, String>{'ville': villeRepli.nom})}';
+        _positionUtilisateur = PositionUtilisateur(
+          latitude: villeRepli.latitude,
+          longitude: villeRepli.longitude,
           precisionMetres: 0,
         );
       });
@@ -296,14 +306,15 @@ class _EcranCarteMecaniciensState
         return;
       }
 
+      final VilleTelechargeable villeRepli = _trouverVilleRepli();
+
       setState(() {
-        _erreur = _tp(
-          'erreur_position',
-          <String, String>{'erreur': '$erreur'},
-        );
-        _positionUtilisateur = const PositionUtilisateur(
-          latitude: ConstantesApplication.latitudeOuagadougou,
-          longitude: ConstantesApplication.longitudeOuagadougou,
+        _erreur =
+            '${_tp('erreur_position', <String, String>{'erreur': '$erreur'})} '
+            '${_tp('position_inconnue_ville', <String, String>{'ville': villeRepli.nom})}';
+        _positionUtilisateur = PositionUtilisateur(
+          latitude: villeRepli.latitude,
+          longitude: villeRepli.longitude,
           precisionMetres: 0,
         );
       });
@@ -318,6 +329,45 @@ class _EcranCarteMecaniciensState
         });
       }
     }
+  }
+
+  /// Normalise un nom de ville (minuscules, sans accents ni tirets)
+  /// pour comparer facilement le profil avec la liste des 12 villes.
+  String _normaliserNomVille(String texte) {
+    return texte
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[àâä]'), 'a')
+        .replaceAll(RegExp(r'[éèêë]'), 'e')
+        .replaceAll(RegExp(r'[îï]'), 'i')
+        .replaceAll(RegExp(r'[ôö]'), 'o')
+        .replaceAll(RegExp(r'[ùûü]'), 'u')
+        .replaceAll(RegExp(r"[-'\s]+"), ' ');
+  }
+
+  /// Retourne la ville du profil si reconnue dans la liste des
+  /// villes du Burkina Faso ; sinon Ouagadougou par défaut.
+  VilleTelechargeable _trouverVilleRepli() {
+    final String? villeProfil = widget.profil?.villePrincipale;
+    if (villeProfil != null && villeProfil.trim().isNotEmpty) {
+      final String cible = _normaliserNomVille(villeProfil);
+      for (final VilleTelechargeable ville
+          in ServiceCartesHorsLigne.villes) {
+        final String nom = _normaliserNomVille(ville.nom);
+        if (nom == cible ||
+            nom.contains(cible) ||
+            cible.contains(nom.split(' ').first)) {
+          return ville;
+        }
+      }
+    }
+
+    return const VilleTelechargeable(
+      nom: 'Ouagadougou',
+      code: 'ouagadougou',
+      latitude: ConstantesApplication.latitudeOuagadougou,
+      longitude: ConstantesApplication.longitudeOuagadougou,
+    );
   }
 
   /// Traduit un message d'erreur de géolocalisation.

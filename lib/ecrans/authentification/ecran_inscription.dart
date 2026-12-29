@@ -11,6 +11,7 @@ import '../../donnees/services/service_mecaniciens.dart';
 import '../../donnees/services/service_preferences.dart';
 import '../../localisation/service_langue.dart';
 import '../../localisation/traductions.dart';
+import '../../widgets/animations_mecanobf.dart';
 import '../cartes/ecran_cartes_hors_ligne.dart';
 import '../inscription/ecran_confirmation_position.dart';
 import '../inscription/ecran_verification_ia.dart';
@@ -745,22 +746,91 @@ class _EcranInscriptionState extends State<EcranInscription> {
 
   @override
   Widget build(BuildContext context) {
+    final Color surfaceCarte =
+        Theme.of(context).colorScheme.surface;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_t('creer_un_compte')),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 620,
-              ),
-              child: Form(
-                key: _cleFormulaire,
+      backgroundColor: CouleursMecanobf.vertForetProfond,
+      body: Stack(
+        children: <Widget>[
+          FondVaguesMecanobf(
+            hauteur: 210,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 24, 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    IconButton(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                      color: CouleursMecanobf.blancCasse,
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: ApparitionDecaleeMecanobf(
+                        decalageY: 14,
+                        child: Text(
+                          _t('creer_un_compte'),
+                          style: const TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: CouleursMecanobf.blancCasse,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 146),
+              child: ApparitionDecaleeMecanobf(
+                delai: const Duration(milliseconds: 80),
+                duree: const Duration(milliseconds: 460),
+                decalageY: 44,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: surfaceCarte,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color:
+                            Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 24,
+                        offset: const Offset(0, -6),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    24,
+                    20,
+                    32,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: 620,
+                      ),
+                      child: Form(
+                        key: _cleFormulaire,
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Text(
                       _t('infos_generales'),
@@ -943,12 +1013,16 @@ class _EcranInscriptionState extends State<EcranInscription> {
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }
