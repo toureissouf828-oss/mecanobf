@@ -504,6 +504,8 @@ class Traductions {
     'verification_verifie_position_message': 'Votre compte est vérifié. Il ne reste plus qu’à confirmer votre position à votre garage pour apparaître sur la carte.',
     'verification_verifie_titre': 'Compte vérifié',
     'verification_votre_reponse': 'Votre réponse…',
+    'position_inconnue_ville': 'Position exacte inconnue — mécaniciens autour de {ville} affichés.',
+    'reessayer': 'Réessayer',
   };
 
   // ============================================================
@@ -610,8 +612,8 @@ class Traductions {
     'specialite_moto': 'Moto',
     'specialite_voiture': 'Mobili',
     'specialite_camion': 'Kamiyɔn',
-    'specialite_collage_chaud': 'Collage à chaud',
-    'specialite_lavage': 'Lavage',
+    'specialite_collage_chaud': 'Nɛgɛsɔrɔ (collage à chaud)',
+    'specialite_lavage': 'Ko-li (lavage)',
     'horaires_habituels': 'Baara waatiw',
     'horaires': 'Waatiw',
     'horaires_ouverture': 'Dawuli waatiw',
@@ -654,11 +656,11 @@ class Traductions {
     'langue_dioula': 'Julakan',
     'langue_moore': 'Mòoré',
     'choisir_langue': 'Kan sugandi',
-    'parametres': 'Paramètres',
-    'theme': 'Thème',
-    'theme_clair': 'Clair',
-    'theme_sombre': 'Sombre',
-    'theme_systeme': 'Système',
+    'parametres': 'Paramɛtiriw',
+    'theme': 'Ɲɛnabɔli',
+    'theme_clair': 'Jɛman',
+    'theme_sombre': 'Finman',
+    'theme_systeme': 'Telefɔni',
     'erreur_sauvegarde_langue':
         'Kan yɛlɛmana telefɔn in na, nka a ma se ka mara '
         'i ka konto kan.',
@@ -777,13 +779,13 @@ class Traductions {
         'Karti min tɛ ɛntɛrinɛti kan, o tɛ sɔrɔ ɛntɛrinɛti kan.',
     'progression_telechargement':
         '{actuel} / {total} karti dɔgɔninw',
-    'satellite_telecharge': 'Vue satellite téléchargée',
-    'satellite_non_telecharge': 'Vue satellite non téléchargée',
+    'satellite_telecharge': 'Sanfɛ foto jigira',
+    'satellite_non_telecharge': 'Sanfɛ foto ma jigi fɔlɔ',
     'satellite_hors_ligne_non_telecharge':
-        'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
+        'Dugu in sanfɛ foto ma jigi fɔlɔ : plan de bɛ jira.',
     'telechargement_plan': 'Plan',
-    'telechargement_satellite': 'Vue satellite',
-    'carte_plein_ecran': 'Carte plein écran',
+    'telechargement_satellite': 'Sanfɛ foto',
+    'carte_plein_ecran': 'Kartu fana bɛɛ',
 
     // Abonnmanw (sɛbɛn 8).
     'abonnement': 'Abonnman',
@@ -923,6 +925,8 @@ class Traductions {
     'verification_verifie_position_message': 'I ka compte sẽkɛra. A tɔ ye ka i zĩig sẽkɛ i ka garaji la walasa ka ye carte kan.',
     'verification_verifie_titre': 'Compte sẽkɛra',
     'verification_votre_reponse': 'I ka jaabi…',
+    'position_inconnue_ville': 'Zĩig yɛrɛ ma lɔn — {ville} mɛkanisiyɛnw bɛ jira.',
+    'reessayer': 'A lajɛ tugun',
   };
 
   // ============================================================
@@ -1023,8 +1027,8 @@ class Traductions {
     'specialite_moto': 'Moto',
     'specialite_voiture': 'Looto',
     'specialite_camion': 'Kamiyõ',
-    'specialite_collage_chaud': 'Collage à chaud',
-    'specialite_lavage': 'Lavage',
+    'specialite_collage_chaud': 'Fũug-kʋdg tʋʋm (collage)',
+    'specialite_lavage': 'Pekr (lavage)',
     'horaires_habituels': 'Tʋʋm waakat',
     'horaires': 'Waakat',
     'horaires_ouverture': 'Yaood waakat',
@@ -1066,11 +1070,11 @@ class Traductions {
     'langue_dioula': 'Julakan',
     'langue_moore': 'Mòoré',
     'choisir_langue': 'Langue sẽk',
-    'parametres': 'Paramètres',
-    'theme': 'Thème',
-    'theme_clair': 'Clair',
-    'theme_sombre': 'Sombre',
-    'theme_systeme': 'Système',
+    'parametres': 'Paramɛtr rãmbã',
+    'theme': 'Yalem',
+    'theme_clair': 'Peelem',
+    'theme_sombre': 'Sablga',
+    'theme_systeme': 'Telefõ',
     'erreur_sauvegarde_langue':
         'Langue yɛlɛmana telefõ in na, nka a zãg ma tõe ye '
         'i ka konto pʋgẽ.',
@@ -1189,13 +1193,13 @@ class Traductions {
     'hors_ligne_non_disponible_web':
         'Karte nina internet kãab pʋgẽ pa be internet zugu.',
     'progression_telechargement': '{actuel} / {total} karte biisi',
-    'satellite_telecharge': 'Vue satellite téléchargée',
-    'satellite_non_telecharge': 'Vue satellite non téléchargée',
+    'satellite_telecharge': 'Yĩngr foto rɩkame',
+    'satellite_non_telecharge': 'Yĩngr foto ka rɩk ye',
     'satellite_hors_ligne_non_telecharge':
-        'La vue satellite de cette ville n’est pas téléchargée : le plan s’affiche.',
+        'Tẽng kãnga yĩngr foto ka rɩk ye : plan la b wilgda.',
     'telechargement_plan': 'Plan',
-    'telechargement_satellite': 'Vue satellite',
-    'carte_plein_ecran': 'Carte plein écran',
+    'telechargement_satellite': 'Yĩngr foto',
+    'carte_plein_ecran': 'Kartã zãnga',
 
     // Abonnma (stap 8).
     'abonnement': 'Abonnma',
@@ -1333,5 +1337,7 @@ class Traductions {
     'verification_verifie_position_message': 'Fo konto sẽkame. A kelg n ya tɩ fo sẽk fo zĩig fo tʋʋm zĩig tɩ fo ye kartã la zugu.',
     'verification_verifie_titre': 'Konto sẽkame',
     'verification_votre_reponse': 'Fo gomd…',
+    'position_inconnue_ville': 'Zĩig meng ka mi ye — {ville} mɛkanisiyẽ rãmb la b wilgda.',
+    'reessayer': 'Lebaas n lebg n ges',
   };
 }

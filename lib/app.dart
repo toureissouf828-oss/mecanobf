@@ -9,6 +9,7 @@ import 'ecrans/authentification/ecran_connexion.dart';
 import 'localisation/service_langue.dart';
 import 'configuration/theme_mecanobf.dart';
 import 'localisation/traductions.dart';
+import 'widgets/animations_mecanobf.dart';
 
 // ============================================================
 // MécanoBF — Système de design (étape 7)
@@ -238,26 +239,45 @@ class ApplicationMecanoBF extends StatelessWidget {
               ),
               margin: EdgeInsets.zero,
             ),
-            chipTheme: const ChipThemeData(
+            pageTransitionsTheme: const PageTransitionsTheme(
+              builders: <TargetPlatform, PageTransitionsBuilder>{
+                TargetPlatform.android: TransitionFluideMecanobf(),
+                TargetPlatform.iOS: TransitionFluideMecanobf(),
+                TargetPlatform.linux: TransitionFluideMecanobf(),
+                TargetPlatform.macOS: TransitionFluideMecanobf(),
+                TargetPlatform.windows: TransitionFluideMecanobf(),
+                TargetPlatform.fuchsia: TransitionFluideMecanobf(),
+              },
+            ),
+            // WidgetStateTextStyle garantit un texte blanc cassé bien
+            // lisible quand un filtre est sélectionné (fond vert forêt).
+            chipTheme: ChipThemeData(
               backgroundColor: Colors.white,
               selectedColor: _vertForet,
-              labelStyle: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: _vertForet,
+              checkmarkColor: _blancCasse,
+              labelStyle: WidgetStateTextStyle.resolveWith(
+                (Set<WidgetState> etats) {
+                  final bool selectionne =
+                      etats.contains(WidgetState.selected);
+                  return TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: selectionne ? _blancCasse : _vertForet,
+                  );
+                },
               ),
-              secondaryLabelStyle: TextStyle(
+              secondaryLabelStyle: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: _blancCasse,
               ),
-              side: BorderSide(color: _bordure),
-              shape: RoundedRectangleBorder(
+              side: const BorderSide(color: _bordure),
+              shape: const RoundedRectangleBorder(
                 borderRadius: BorderRadius.all(
                   Radius.circular(20),
                 ),
               ),
-              padding: EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             switchTheme: SwitchThemeData(
               thumbColor: WidgetStateProperty.resolveWith(
@@ -356,18 +376,22 @@ class ApplicationMecanoBF extends StatelessWidget {
               ),
             ),
           ),
-          home: configurationValide
-              ? const EcranAuthentification()
-              : const EcranConfigurationManquante(),
+          home: EcranDemarrageAnimeMecanobf(
+            child: configurationValide
+                ? const EcranAuthentification()
+                : const EcranConfigurationManquante(),
+          ),
         ));
       },
     );
   }
 }
 
-/// Thème sombre : fond ardoise, accent lime.
+/// Thème sombre : fond ardoise-forêt, accent lime, filtres lisibles
+/// et transitions fluides partagées avec le mode clair.
 final ThemeData _themeSombre = ThemeData(
   useMaterial3: true,
+  brightness: Brightness.dark,
   colorScheme: const ColorScheme.dark(
     primary: _vertLime,
     onPrimary: _vertForet,
@@ -381,6 +405,89 @@ final ThemeData _themeSombre = ThemeData(
   appBarTheme: const AppBarTheme(
     backgroundColor: _vertForet,
     foregroundColor: _blancCasse,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+  ),
+  pageTransitionsTheme: const PageTransitionsTheme(
+    builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: TransitionFluideMecanobf(),
+      TargetPlatform.iOS: TransitionFluideMecanobf(),
+      TargetPlatform.linux: TransitionFluideMecanobf(),
+      TargetPlatform.macOS: TransitionFluideMecanobf(),
+      TargetPlatform.windows: TransitionFluideMecanobf(),
+      TargetPlatform.fuchsia: TransitionFluideMecanobf(),
+    },
+  ),
+  chipTheme: ChipThemeData(
+    backgroundColor: const Color(0xFF1E2A32),
+    selectedColor: _vertLime,
+    checkmarkColor: _vertForet,
+    labelStyle: WidgetStateTextStyle.resolveWith(
+      (Set<WidgetState> etats) {
+        final bool selectionne =
+            etats.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: selectionne
+              ? _vertForet
+              : const Color(0xFFEDF1F3),
+        );
+      },
+    ),
+    secondaryLabelStyle: const TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+      color: _vertForet,
+    ),
+    side: const BorderSide(color: Color(0xFF4A5A64)),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(
+        Radius.circular(20),
+      ),
+    ),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      backgroundColor: _vertLime,
+      foregroundColor: _vertForet,
+      minimumSize: const Size(64, 52),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      textStyle: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  ),
+  outlinedButtonTheme: OutlinedButtonThemeData(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: _vertLime,
+      side: const BorderSide(color: _vertLime, width: 1.5),
+      minimumSize: const Size(64, 52),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      textStyle: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  ),
+  cardTheme: const CardThemeData(
+    color: Color(0xFF1E2A32),
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(16)),
+      side: BorderSide(color: Color(0xFF2E3D47)),
+    ),
+    margin: EdgeInsets.zero,
+  ),
+  bannerTheme: const MaterialBannerThemeData(
+    backgroundColor: Color(0xFF1E2A32),
+    elevation: 0,
   ),
 );
 
@@ -396,11 +503,18 @@ class _EcranAuthentificationState
     extends State<EcranAuthentification> {
   late final ServiceAuthentification
       _serviceAuthentification;
+  int _tentativeProfil = 0;
 
   @override
   void initState() {
     super.initState();
     _serviceAuthentification = ServiceAuthentification();
+  }
+
+  void _reessayerProfil() {
+    setState(() {
+      _tentativeProfil++;
+    });
   }
 
   @override
@@ -429,6 +543,9 @@ class _EcranAuthentificationState
         }
 
         return FutureBuilder<Profil?>(
+          key: ValueKey<String>(
+            '${session.user.id}_$_tentativeProfil',
+          ),
           future: _serviceAuthentification
               .obtenirProfilConnecte(),
           builder: (
@@ -444,6 +561,7 @@ class _EcranAuthentificationState
               return _EcranErreurProfil(
                 serviceAuthentification:
                     _serviceAuthentification,
+                onReessayer: _reessayerProfil,
               );
             }
 
@@ -483,9 +601,11 @@ class _EcranChargement extends StatelessWidget {
 class _EcranErreurProfil extends StatelessWidget {
   const _EcranErreurProfil({
     required this.serviceAuthentification,
+    required this.onReessayer,
   });
 
   final ServiceAuthentification serviceAuthentification;
+  final VoidCallback onReessayer;
 
   @override
   Widget build(BuildContext context) {
@@ -494,12 +614,12 @@ class _EcranErreurProfil extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               const Icon(
-                Icons.error_outline,
+                Icons.wifi_off_outlined,
                 size: 64,
                 color: _rougeBrique,
               ),
@@ -510,12 +630,26 @@ class _EcranErreurProfil extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
               const SizedBox(height: 24),
-              FilledButton(
-                onPressed: () {
-                  serviceAuthentification.deconnecter();
-                },
-                child: Text(
-                  Traductions.texte(langue, 'se_deconnecter'),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: onReessayer,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(
+                    Traductions.texte(langue, 'reessayer'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () {
+                    serviceAuthentification.deconnecter();
+                  },
+                  child: Text(
+                    Traductions.texte(langue, 'se_deconnecter'),
+                  ),
                 ),
               ),
             ],
